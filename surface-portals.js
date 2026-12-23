@@ -1,125 +1,109 @@
 /* Snake on Surfaces · Copyright 2026 Xingying Li · Apache-2.0 */
 'use strict';
 
-// A translucent signal on each local side of the intact surface. No surface
+// A whirl of light on each local side of the intact surface. No surface
 // geometry or material is cut: teleportation only changes the snake's side.
 function createSurfacePortals({ THREE, parent, atlas, frameAt, getState }) {
   const group = new THREE.Group();
   group.name = 'surface-portals';
   parent.add(group);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-  ctx.translate(128, 128);
-  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 128);
-  glow.addColorStop(0, 'rgba(166,238,255,.15)');
-  glow.addColorStop(.65, 'rgba(125,218,255,.08)');
-  glow.addColorStop(.87, 'rgba(146,238,255,.48)');
-  glow.addColorStop(1, 'rgba(146,238,255,0)');
-  ctx.fillStyle = glow; ctx.fillRect(-128, -128, 256, 256);
-  ctx.strokeStyle = 'rgba(92,212,249,.85)'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(0, 0, 110, 0, Math.PI * 2); ctx.stroke();
-  ctx.shadowColor = '#9eeeff'; ctx.shadowBlur = 16;
-  ctx.lineCap = 'round'; ctx.strokeStyle = '#e8fcff'; ctx.lineWidth = 7;
-  for (const start of [0, Math.PI]) {
-    ctx.beginPath(); ctx.arc(0, 0, 110, start, start + Math.PI * .65); ctx.stroke();
-    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(171,222,255,.8)';
-    ctx.beginPath(); ctx.arc(0, 0, 75, start + .5, start + 1.7); ctx.stroke();
-    ctx.lineWidth = 7; ctx.strokeStyle = '#e8fcff';
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.center.set(.5, .5);
-  const entries = new Map();
+  const SEGMENTS = 64, RINGS = 6, entries = new Map();
 
-  function create(portal) {
-    const marker = new THREE.Group();
-    marker.name = 'portal-marker';
-    const chart = atlas.createChart(portal), rings = 4, segments = 48;
-    const frames = [frameAt(portal)], uvs = [.5, .5], indices = [];
-    for (let ring = 1; ring <= rings; ring++) for (let i = 0; i < segments; i++) {
-      const angle = i / segments * Math.PI * 2;
-      const x = Math.cos(angle) * ring / rings, y = Math.sin(angle) * ring / rings;
-      frames.push(frameAt(chart.unproject(x * portal.radius, y * portal.radius)));
-      uvs.push(.5 + x * .5, .5 + y * .5);
+  // Disc, rim and curtain are one mesh. at = (x, y) on the unit disc, kind.
+  function build(portal) {
+    const chart = atlas.createChart(portal), position = [], normal = [], at = [], index = [];
+    const spot = (x, y) => frameAt(x || y ? chart.unproject(x * portal.radius, y * portal.radius) : portal);
+    const disc = [{ x: 0, y: 0, frame: spot(0, 0) }];
+    for (let ring = 1; ring <= RINGS; ring++) for (let i = 0; i < SEGMENTS; i++) {
+      const angle = i / SEGMENTS * Math.PI * 2, x = Math.cos(angle) * ring / RINGS, y = Math.sin(angle) * ring / RINGS;
+      disc.push({ x, y, frame: spot(x, y) });
     }
-    for (let i = 0; i < segments; i++) {
-      const next = (i + 1) % segments;
-      indices.push(0, 1 + i, 1 + next);
-      for (let ring = 1; ring < rings; ring++) {
-        const a = 1 + (ring - 1) * segments + i, b = 1 + (ring - 1) * segments + next;
-        indices.push(a, a + segments, b, b, a + segments, b + segments);
-      }
-    }
-    const map = texture.clone();
-    const material = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false,
-      side: THREE.DoubleSide, opacity: .9, toneMapped: false });
-    // A shallow 3D rim stays legible at grazing angles without enlarging the
-    // portal footprint. Both local sides keep ordinary surface occlusion.
-    const rimMaterial = new THREE.MeshBasicMaterial({ color: 0x259fc8, transparent: true,
-      opacity: .9, depthWrite: false, toneMapped: false });
-    const coreMaterial = new THREE.MeshBasicMaterial({ color: 0xd5fbff, transparent: true,
-      opacity: .98, depthWrite: false, toneMapped: false });
-    const rimFrames = Array.from({ length: segments }, (_, i) => {
-      const angle = i / segments * Math.PI * 2;
-      return frameAt(chart.unproject(Math.cos(angle) * portal.radius * .86, Math.sin(angle) * portal.radius * .86));
-    });
-    const particleGeometry = new THREE.SphereGeometry(.006, 8, 6), particles = [];
+    const edge = disc.slice(-SEGMENTS);
+    const place = (p, { normal: n }, x, y, kind) => { position.push(p.x, p.y, p.z); normal.push(n.x, n.y, n.z); at.push(x, y, kind); };
+    const put = (frame, height, x, y, kind) => place(frame.position.clone().addScaledVector(frame.normal, height), frame, x, y, kind);
     for (const side of [1, -1]) {
-      const positions = frames.flatMap(frame => frame.position.clone().addScaledVector(frame.normal, .014 * side).toArray());
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-      geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-      geometry.setIndex(indices); geometry.computeBoundingSphere();
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.name = 'portal-glow'; mesh.renderOrder = 3;
-      marker.add(mesh);
-      const points = rimFrames.map(frame => frame.position.clone().addScaledVector(frame.normal, .018 * side));
-      const curve = new THREE.CatmullRomCurve3(points, true, 'centripetal');
-      for (const [width, ringMaterial, order] of [[.006, rimMaterial, 4], [.0028, coreMaterial, 5]]) {
-        const ring = new THREE.Mesh(new THREE.TubeGeometry(curve, segments, width, 6, true), ringMaterial);
-        ring.name = 'portal-rim'; ring.renderOrder = order;
-        marker.add(ring);
+      let base = position.length / 3;
+      for (const { x, y, frame } of disc) put(frame, .010 * side, x, y, 0);
+      for (let i = 0; i < SEGMENTS; i++) {
+        const next = (i + 1) % SEGMENTS;
+        index.push(base, base + 1 + i, base + 1 + next);
+        for (let ring = 1; ring < RINGS; ring++) {
+          const a = base + 1 + (ring - 1) * SEGMENTS + i, b = base + 1 + (ring - 1) * SEGMENTS + next;
+          index.push(a, a + SEGMENTS, b, b, a + SEGMENTS, b + SEGMENTS);
+        }
       }
-      for (let i = 0; i < 2; i++) {
-        const particle = new THREE.Mesh(particleGeometry, coreMaterial);
-        particle.name = 'portal-spark'; particle.renderOrder = 5;
-        marker.add(particle);
-        particles.push({ mesh: particle, frame: rimFrames[i * segments / 2], side,
-          phase: i * .5 + (side < 0 ? .25 : 0) });
+      // A raised rim keeps the portal legible at grazing angles.
+      base = position.length / 3;
+      const SIDES = 8;
+      edge.forEach(({ x, y, frame }) => {
+        const out = frame.position.clone().sub(disc[0].frame.position); out.addScaledVector(frame.normal, -out.dot(frame.normal)).normalize();
+        for (let j = 0; j <= SIDES; j++) {
+          const a = j / SIDES * Math.PI * 2, p = frame.position.clone().addScaledVector(frame.normal, (.010 + .0075 * Math.sin(a)) * side).addScaledVector(out, .0075 * Math.cos(a));
+          place(p, frame, x, y, 1);
+        }
+      });
+      for (let i = 0; i < SEGMENTS; i++) for (let j = 0; j < SIDES; j++) {
+        const a = base + i * (SIDES + 1) + j, b = base + (i + 1) % SEGMENTS * (SIDES + 1) + j;
+        index.push(a, b, a + 1, b, b + 1, a + 1);
       }
+      base = position.length / 3;
+      for (const [height, kind] of [[.008, 2], [.150, 3]]) for (const { x, y, frame } of edge) put(frame, height * side, x, y, kind);
+      for (let i = 0; i < SEGMENTS; i++) { const a = base + i, b = base + (i + 1) % SEGMENTS; index.push(a, b, a + SEGMENTS, b, b + SEGMENTS, a + SEGMENTS); }
     }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+    geometry.setAttribute('at', new THREE.Float32BufferAttribute(at, 3));
+    geometry.setIndex(index); geometry.computeBoundingSphere();
+    return geometry;
+  }
+  function create(portal) {
+    const material = new THREE.ShaderMaterial({ name: 'portal', transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+      polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -10,
+      uniforms: { uTime: { value: 0 }, uOpen: { value: 1 }, uHeld: { value: 0 }, uEnding: { value: 0 } },
+      vertexShader: 'attribute vec3 at; varying vec3 vAt; varying float vFacing; void main() { vAt = at; vec4 p = modelViewMatrix * vec4(position, 1.); vFacing = dot(normalize(normalMatrix * normal), normalize(p.xyz)); gl_Position = projectionMatrix * p; }',
+      fragmentShader: `varying vec3 vAt; varying float vFacing; uniform float uTime, uOpen, uHeld, uEnding;
+        void main() {
+          float r = length(vAt.xy), a = atan(vAt.y, vAt.x);
+          vec3 light = mix(vec3(.10, .74, 1.), vec3(1., .40, .08), uEnding), pink = mix(vec3(1., .20, .66), vec3(1., .13, .06), uEnding);
+          vec4 c;
+          if (vAt.z < .5) {
+            // Two arms winding inwards over a deep well.
+            float twist = 2. * a + 5.2 * log(r + .10) + uTime * 2.6, arm = pow(.5 + .5 * sin(twist), 2.2), thin = pow(.5 + .5 * sin(twist * 2. + 1.2 - uTime * 1.1), 9.);
+            vec3 well = mix(vec3(.10, .03, .30), vec3(.02, .01, .10), smoothstep(.0, .75, r));
+            c.rgb = well + mix(pink, light, smoothstep(.1, .85, r)) * (arm * 1.05 + thin * .55) * smoothstep(.02, .35, r);
+            c.rgb += mix(light, vec3(1.), .5) * (exp(-r * r * 46.) * (1. + .6 * uHeld) + .32 * smoothstep(.78, 1., r));
+            // Seen edge-on the disc would flicker against the ground.
+            c.a = smoothstep(1., .97, r) * smoothstep(uOpen, uOpen - .08, r) * smoothstep(.05, .20, abs(vFacing));
+          } else if (vAt.z < 1.5) {
+            float run = pow(.5 + .5 * cos(a * 3. - uTime * 3.2), 6.);
+            c = vec4(mix(light, vec3(1.), .30 + .70 * run), uOpen);
+          } else {
+            float h = vAt.z - 2., streak = pow(.5 + .5 * sin(a * 13. + 2.1 * sin(a * 5.)), 3.), rise = .5 + .5 * sin(h * 9. - uTime * 5. + a * 4.);
+            c = vec4(mix(light, vec3(1.), .25), uOpen * pow(1. - h, 2.2) * (.16 + .34 * streak * rise + .22 * uHeld));
+          }
+          gl_FragColor = c;
+          #include <colorspace_fragment>
+        }` });
+    const marker = new THREE.Mesh(build(portal), material);
+    marker.name = 'portal-marker'; marker.renderOrder = 3;
     group.add(marker);
-    return { marker, material, map, portal, rimMaterial, coreMaterial, particles };
+    return { marker, material, portal };
   }
 
   function update() {
     const state = getState(), alive = new Map(state.portals.map(portal => [portal.id, portal]));
     for (const [id, entry] of entries) if (alive.get(id) !== entry.portal) {
-      group.remove(entry.marker);
-      new Set(entry.marker.children.map(mesh => mesh.geometry)).forEach(geometry => geometry.dispose());
-      entry.material.dispose(); entry.rimMaterial.dispose(); entry.coreMaterial.dispose();
-      entry.map.dispose(); entries.delete(id);
+      group.remove(entry.marker); entry.marker.geometry.dispose(); entry.material.dispose(); entries.delete(id);
     }
     for (const portal of state.portals) {
       if (!entries.has(portal.id)) entries.set(portal.id, create(portal));
-      const { material, map, rimMaterial, coreMaterial, particles } = entries.get(portal.id);
-      const fading = portal.lifetime - portal.age < 4;
-      const pulse = reducedMotion ? 0 : Math.sin(portal.age * 3);
-      material.color.setHex(fading ? 0xffc8a0 : 0xffffff);
-      material.opacity = portal.heldActive ? .98 + .02 * pulse : .92 + .06 * pulse;
-      rimMaterial.color.setHex(fading ? 0xdf9867 : 0x259fc8);
-      coreMaterial.color.setHex(fading ? 0xffecd1 : 0xd5fbff);
-      rimMaterial.opacity = .88 + .08 * pulse;
-      coreMaterial.opacity = .95 + .05 * pulse;
-      map.rotation = reducedMotion ? 0 : portal.age * .65;
-      for (const particle of particles) {
-        const phase = reducedMotion ? .4 : (portal.age * .9 + particle.phase) % 1;
-        particle.mesh.position.copy(particle.frame.position).addScaledVector(particle.frame.normal,
-          particle.side * (.024 + phase * .055));
-        particle.mesh.scale.setScalar(reducedMotion ? .7 : .2 + .8 * Math.sin(Math.PI * phase));
-      }
+      const { uTime, uOpen, uHeld, uEnding } = entries.get(portal.id).material.uniforms, left = portal.lifetime - portal.age;
+      uTime.value = reducedMotion ? .6 : portal.age;
+      uOpen.value = reducedMotion ? 1.1 : Math.min(1.1, Math.min(portal.age * 2.2, portal.heldActive ? 9 : left * 1.6) + .02);
+      uHeld.value += ((portal.heldActive ? 1 : 0) - uHeld.value) * .15;
+      uEnding.value = left < 4 ? (reducedMotion ? 1 : .55 + .45 * Math.sin(portal.age * 9)) : 0;
     }
   }
   return { group, update };

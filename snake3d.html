@@ -7,8 +7,10 @@ Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE.
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0d1230">
 <title>Snake on Surfaces</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='24' fill='%230d1230'/%3E%3Cg transform='translate(24 24) scale(.86) translate(-24 -24)'%3E%3Cpath d='M30.5 8.2A17 17 0 1 0 41 24' fill='none' stroke='%23ffd166' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='33.4' cy='9.4' r='5.4' fill='%23ff8a4c'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">
 {
@@ -21,47 +23,64 @@ Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE.
 </head>
 <body data-page="game">
 
+<!-- The world fills the page; canvas-container marks where its centre belongs. -->
+<div id="stage"></div>
 <div id="canvas-container"></div>
+<div id="loading"><svg class="ouroboros" viewBox="0 0 48 48" aria-hidden="true"><path d="M30.5 8.2A17 17 0 1 0 41 24"/><circle cx="33.4" cy="9.4" r="4.4"/></svg><span id="loadingText">Loading · 正在载入</span></div>
 
 <div id="overlay">
-  <div class="top-panel">
-    <div class="top-bar">
-      <div><span id="scoreLabel">Score</span>: <span id="score" style="color:#f0a500">0</span></div>
-      <div><span id="bestLabel">Best</span>: <span id="best" style="color:#f0a500">0</span></div>
+  <div class="place">
+    <a class="icon-button" id="homeLink" href="index.html"><svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></a>
+    <div>
+      <h1><span id="surfaceName"></span><small id="worldName"></small></h1>
+      <p class="goal-line"><span id="goalLabel">Goal</span><span id="goalText"></span></p>
     </div>
-    <div class="goal-line"><span id="goalLabel">Goal</span>: <span id="goalText"></span></div>
   </div>
-  <div class="msg-area" id="msg"></div>
-  <div class="bottom-bar">
-    <div class="btn-row">
-      <button id="restart">Restart</button>
-      <button class="btn2" id="pauseBtn">Pause</button>
-      <button class="btn2" id="topologyHintsBtn">Hints</button>
-      <button class="btn2" id="resetCam">Reset Camera</button>
-    </div>
-    <div class="legend">
-      <span id="foodLabel" style="color:#5e5">Food:</span>
-      <span><span class="dot" style="background:#efb74f"></span><span id="growLabel">Grow</span></span>
-      <span><span class="dot" style="background:#70b7df"></span><span id="slowLabel">Slow</span></span>
-      <span><span class="dot" style="background:#d96b72"></span><span id="shrinkLabel">Shrink</span></span>
-      <span><span class="dot" style="background:#86bb60"></span><span id="speedUpLabel">Speed Up</span></span>
-      <span id="portalLegend" style="display:none"><span class="dot" style="background:transparent;outline:2px solid #74c7dc;box-shadow:0 0 6px #a7e6f1"></span><span id="portalLabel">Portal</span></span>
-    </div>
-    <div class="tip" id="tipText">Hold ← → / A D to steer · P / Space pause · Drag to rotate · Wheel zoom · R reset camera</div>
+  <div class="tally">
+    <div class="tally-now"><i class="food-icon" id="scoreIcon"></i><span id="score">0</span></div>
+    <div class="tally-best"><span id="bestLabel">Best</span> <span id="best">0</span></div>
   </div>
+  <div class="msg-area" id="msg" role="status"></div>
+  <div class="legend">
+    <span class="food"><i class="food-icon" id="growIcon" style="--tint:#ffbe4d"></i><span id="growLabel">Grow</span></span>
+    <span class="food"><i class="food-icon" id="slowIcon" style="--tint:#62c4ff"></i><span id="slowLabel">Slow</span></span>
+    <span class="food"><i class="food-icon" id="shrinkIcon" style="--tint:#ff6b7d"></i><span id="shrinkLabel">Shrink</span></span>
+    <span class="food"><i class="food-icon" id="speedUpIcon" style="--tint:#a5e05a"></i><span id="speedUpLabel">Speed Up</span></span>
+    <span class="food" id="portalLegend" style="display:none"><i class="portal-icon"></i><span id="portalLabel">Portal</span></span>
+  </div>
+  <div class="tip" id="tipText"></div>
 </div>
-
-<div class="pause-overlay" id="pauseOverlay" style="display:none;">Paused</div>
 
 <div id="touch-control-zone" aria-hidden="true"></div>
 <div id="map-panel">
-  <canvas id="mapCanvas" width="252" height="252"></canvas>
   <div class="map-title" id="mapTitle">Chart</div>
-  <div class="chart-controls" aria-hidden="true"><span>←</span><span>→</span></div>
+  <div class="lens"><canvas id="mapCanvas" width="252" height="252"></canvas></div>
+  <span class="steer left" id="steerLeft" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4 4.5 8.5 9 13M5 8.5h7.5a4 4 0 0 1 4 4V20"/></svg></span>
+  <span class="steer right" id="steerRight" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m15 4 4.5 4.5L15 13M19 8.5h-7.5a4 4 0 0 0-4 4V20"/></svg></span>
+</div>
+<div class="btn-row">
+  <button class="icon-button" id="pauseBtn"><svg viewBox="0 0 24 24"><path class="when-running" d="M9 6v12M15 6v12"/><path class="when-paused" d="M8.5 5.5v13l10-6.5z"/></svg><span id="pauseLabel">Pause</span></button>
+  <button class="icon-button" id="topologyHintsBtn"><b class="glyph">π<sub>1</sub></b><span id="hintsLabel">Hints</span></button>
+  <button class="icon-button" id="resetCam"><svg viewBox="0 0 24 24"><path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/><circle cx="12" cy="12" r="2.6"/></svg><span id="resetLabel">Reset Camera</span></button>
+  <button class="icon-button" id="restart"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19.5 4v4.5H15"/></svg><span id="restartLabel">Restart</span></button>
 </div>
 
-<div id="pi1-panel" style="display:none;">
+<div class="pause-overlay" id="pauseOverlay" style="display:none;">
+  <button class="card pause-card" id="resumeBtn"><svg viewBox="0 0 24 24"><path d="M8.5 5.5v13l10-6.5z"/></svg><span><b id="pausedText">Paused</b><small id="resumeHint"></small></span></button>
+</div>
+<div class="win-overlay" id="winOverlay" style="display:none;">
+  <div class="card win-card">
+    <svg class="ouroboros" viewBox="0 0 48 48" aria-hidden="true"><path d="M30.5 8.2A17 17 0 1 0 41 24"/><circle cx="33.4" cy="9.4" r="4.4"/></svg>
+    <div class="win-title" id="winTitle"></div>
+    <div class="win-text" id="winText"></div>
+    <div class="win-score"><span id="winScoreLabel"></span> <b id="winScore"></b><i></i><span id="winBestLabel"></span> <b id="winBest"></b></div>
+    <div class="win-actions"><button class="text-button primary" id="againBtn"></button><a class="text-button" id="otherWorldLink" href="index.html"></a></div>
+  </div>
+</div>
+
+<div id="pi1-panel" class="card" style="display:none;">
   <div class="pi1-title" id="pi1Title">π1 Calculation</div>
+  <div class="pi1-rows">
   <div class="pi1-row"><span class="pi1-key" id="pi1RelLabel">Relation</span><span class="pi1-val" id="pi1Rel">-</span></div>
   <div class="pi1-row"><span class="pi1-key" id="pi1StepLabel">Last step</span><span class="pi1-val" id="pi1Step">-</span></div>
   <div class="pi1-row"><span class="pi1-key">u,v</span><span class="pi1-val" id="pi1Move">-</span></div>
@@ -71,15 +90,24 @@ Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE.
   <div class="pi1-row"><span class="pi1-key" id="pi1TailLabel">Tail word</span><span class="pi1-val" id="pi1Tail">1</span></div>
   <div class="pi1-row"><span class="pi1-key" id="pi1BodyLabel">Body word</span><span class="pi1-val" id="pi1Body">1</span></div>
   <div class="pi1-row"><span class="pi1-key" id="pi1CloseLabel">Closure</span><span class="pi1-val" id="pi1Close">-</span></div>
+  </div>
 </div>
 
+<!-- Rules of movement and topology -->
 <script src="surface-models.js"></script>
-<script src="clay-actors.js"></script>
 <script src="surface-navigation.js"></script>
 <script src="surface-atlas.js"></script>
+<script src="continuous-snake.js"></script>
+<!-- Looks. The world-*.js files are optional: without them the page still plays, on a plain surface. -->
+<script src="world-terrain.js"></script>
+<script src="worlds.js"></script>
+<script src="clay-actors.js"></script>
+<script src="world-props.js"></script>
+<script src="world-surface.js"></script>
+<script src="world-stage.js"></script>
+<script src="world-chart.js"></script>
 <script src="surface-portals.js"></script>
 <script src="chart-view.js"></script>
-<script src="continuous-snake.js"></script>
 <script type="module">
 import * as THREE from 'three';
 
@@ -116,17 +144,14 @@ const BASE_R = 1.2;
 const BASE_R_TUBE = 0.5;
 // Experimental RP² passages: probability is tested once per interval of play.
 const PROJECTIVE_PORTALS = { interval: 5, chance: 0.4, lifetime: 60, maxCount: 2, radius: 0.08, initialCount: 1 };
+// How often each food appears. Their colours are in clay-actors.js.
 const FOOD_DEF = {
-  grow:    { color: 0xefb74f, weight: 52 },
-  slow:    { color: 0x70b7df, weight: 12 },
-  shrink:  { color: 0xd96b72, weight: 24 },
-  speedUp: { color: 0x86bb60, weight: 12 },
+  grow:    { weight: 52 },
+  slow:    { weight: 12 },
+  shrink:  { weight: 24 },
+  speedUp: { weight: 12 },
 };
-
-const SURFACE_PALETTE = {
-  sphere: '#89c7bc', torus: '#77bca9', genus2: '#a79dcd',
-  mobius: '#e4bb85', projective: '#bda5ca', klein: '#86b9cd',
-};
+const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const TEXT = {
   en: {
@@ -141,7 +166,12 @@ const TEXT = {
     showHints: 'Hints',
     hideHints: 'Hide Hints',
     paused: 'Paused',
-    food: 'Food:',
+    resumeHint: 'Space or click to continue',
+    home: 'All worlds',
+    playAgain: 'Play again',
+    otherWorld: 'Other worlds',
+    victory: 'You win!',
+    surface: { sphere: 'Sphere', torus: 'Torus', genus2: 'Double Torus', mobius: 'Möbius Strip', projective: 'Projective Plane', klein: 'Klein Bottle' },
     grow: 'Grow',
     slow: 'Slow',
     shrink: 'Shrink',
@@ -174,8 +204,8 @@ const TEXT = {
     boundaryEdge: '{edge} edge',
     bandBoundary: 'strip boundary',
     closedLoopAny: 'any closed loop',
-    winClosed: 'Win! Ouroboros: closed loop',
-    winNontrivial: 'Win! Ouroboros: nontrivial loop {label}',
+    winClosed: 'The snake closed a loop',
+    winNontrivial: 'The snake closed a nontrivial loop: {label}',
     failBoundary: 'Closed loop crossed the boundary; no win',
     failTrivial: 'Trivial loop; tail cut off',
     notMoved: 'not moved yet',
@@ -207,7 +237,12 @@ const TEXT = {
     showHints: '提示',
     hideHints: '隐藏提示',
     paused: '暂停中',
-    food: '食物:',
+    resumeHint: '按空格或点击继续',
+    home: '全部世界',
+    playAgain: '再来一次',
+    otherWorld: '换个世界',
+    victory: '胜利！',
+    surface: { sphere: '球面', torus: '环面', genus2: '双孔曲面', mobius: '莫比乌斯带', projective: '射影平面', klein: '克莱因瓶' },
     grow: '变长',
     slow: '减速',
     shrink: '缩短',
@@ -240,8 +275,8 @@ const TEXT = {
     boundaryEdge: '{edge} 边',
     bandBoundary: '边界',
     closedLoopAny: '任意闭合环路',
-    winClosed: '胜利！形成衔尾蛇：闭合环路',
-    winNontrivial: '胜利！形成衔尾蛇：非平凡回路 {label}',
+    winClosed: '蛇首尾相接，形成闭合环路',
+    winNontrivial: '蛇首尾相接，形成非平凡回路 {label}',
     failBoundary: '闭合环路跨过边界，不计胜利',
     failTrivial: '平凡闭合，尾部被切掉',
     notMoved: '尚未移动',
@@ -266,6 +301,7 @@ const TEXT = {
 function tr(key, vars = {}) {
   const table = TEXT[LANG] || TEXT.en;
   const value = table[key] ?? TEXT.en[key] ?? key;
+  if (typeof value !== 'string') return value;
   return value.replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? '');
 }
 
@@ -286,129 +322,36 @@ const GENUS2_RELATOR = ['a', 'c', 'A', 'C', 'b', 'd', 'B', 'D'];
 const PROJECTIVE_RELATOR = ['a', 'a'];
 const KLEIN_RELATOR = ['a', 'b', 'A', 'b'];
 
-function setText(id, text) {
+// Text and classes are written only when they change: this runs every frame.
+const written = new Map();
+function setProperty(id, name, value) {
+  const slot = id + '.' + name;
+  if (written.get(slot) === value) return;
   const el = document.getElementById(id);
-  if (el) el.textContent = text;
+  if (!el) return;
+  written.set(slot, value);
+  if (name === 'display') el.style.display = value; else el[name] = value;
 }
+function setText(id, text) { setProperty(id, 'textContent', text); }
 
 function applyStaticText() {
-  document.title = tr('appTitle');
-  setText('scoreLabel', tr('score'));
-  setText('bestLabel', tr('best'));
-  setText('goalLabel', tr('goal'));
-  setText('restart', tr('restart'));
-  setText('resetCam', tr('resetCamera'));
-  setText('topologyHintsBtn', topologyHintsVisible ? tr('hideHints') : tr('showHints'));
-  setText('pauseOverlay', tr('paused'));
-  setText('foodLabel', tr('food'));
-  setText('growLabel', tr('grow'));
-  setText('slowLabel', tr('slow'));
-  setText('shrinkLabel', tr('shrink'));
-  setText('speedUpLabel', tr('speedUp'));
-  setText('portalLabel', tr('portal'));
-  document.getElementById('portalLegend').style.display = MAP_TYPE === 'projective' ? '' : 'none';
-  setText('tipText', tr('tip'));
-  setText('mapTitle', tr('localMap'));
-  setText('pi1Title', tr('pi1Title'));
-  setText('pi1RelLabel', tr('pi1Rel'));
-  setText('pi1StepLabel', tr('pi1Step'));
-  setText('pi1CutLabel', tr('pi1Cut'));
-  setText('pi1DetLabel', tr('pi1Det'));
-  setText('pi1HeadLabel', tr('pi1Head'));
-  setText('pi1TailLabel', tr('pi1Tail'));
-  setText('pi1BodyLabel', tr('pi1Body'));
-  setText('pi1CloseLabel', tr('pi1Close'));
+  document.title = tr('surface')[MAP_TYPE] + ' · ' + tr('appTitle');
+  const names = { goalLabel: 'goal', bestLabel: 'best', restartLabel: 'restart', resetLabel: 'resetCamera', pausedText: 'paused', resumeHint: 'resumeHint',
+    growLabel: 'grow', slowLabel: 'slow', shrinkLabel: 'shrink', speedUpLabel: 'speedUp', portalLabel: 'portal', tipText: 'tip', mapTitle: 'localMap',
+    againBtn: 'playAgain', otherWorldLink: 'otherWorld', winTitle: 'victory', winScoreLabel: 'score', winBestLabel: 'best',
+    pi1Title: 'pi1Title', pi1RelLabel: 'pi1Rel', pi1StepLabel: 'pi1Step', pi1CutLabel: 'pi1Cut', pi1DetLabel: 'pi1Det',
+    pi1HeadLabel: 'pi1Head', pi1TailLabel: 'pi1Tail', pi1BodyLabel: 'pi1Body', pi1CloseLabel: 'pi1Close' };
+  for (const [id, key] of Object.entries(names)) setText(id, tr(key));
+  setText('surfaceName', tr('surface')[MAP_TYPE]);
+  setText('worldName', world ? world.name[LANG] : '');
+  setText('goalText', victoryGoalText());
+  for (const [id, key] of [['homeLink', 'home'], ['pauseBtn', 'pause'], ['topologyHintsBtn', 'showHints'], ['resetCam', 'resetCamera'], ['restart', 'restart']]) setProperty(id, 'title', tr(key));
+  for (const id of ['homeLink', 'otherWorldLink']) setProperty(id, 'href', 'index.html?lang=' + LANG + '&speed=' + INITIAL_SPEED_MS);
+  setProperty('portalLegend', 'display', MAP_TYPE === 'projective' ? '' : 'none');
 }
 
-/* ===========================
-   TORUS MESH
-   =========================== */
-let torusMesh = null;
-let torusMaterial = null;
-let markMeshFront = null;
-let markMeshBack = null;
-let markMaterialFront = null;
-let markMaterialBack = null;
-let cutOverlayGroup = null;
-
-function ensureSurfaceGeometry() {
-  if (!torusMaterial) {
-    torusMaterial = new THREE.MeshStandardMaterial({
-      map: surfaceTex,
-      roughness: 0.74,
-      metalness: 0,
-      side: ['sphere', 'genus2', 'projective', 'mobius', 'klein'].includes(MAP_TYPE) ? THREE.DoubleSide : THREE.FrontSide,
-    });
-  }
-  if (!markMaterialFront) {
-    if (MAP_TYPE === 'sphere') {
-      markMaterialFront = CUBE_FACE_KEYS.map(faceKey => createMarkMaterial(sphereMarkTexFront[faceKey], THREE.DoubleSide));
-      markMaterialBack = CUBE_FACE_KEYS.map(faceKey => createMarkMaterial(sphereMarkTexBack[faceKey], THREE.DoubleSide));
-    } else if (MAP_TYPE === 'genus2') {
-      markMaterialFront = getGenus2Topology().faces.map(face => createMarkMaterial(genus2MarkTex[face.key], THREE.DoubleSide));
-      markMaterialBack = null;
-    } else if (MAP_TYPE === 'projective') {
-      markMaterialFront = createMarkMaterial(markTexFront, THREE.DoubleSide);
-      markMaterialBack = null;
-    } else {
-      markMaterialFront = createMarkMaterial(markTexFront, THREE.FrontSide);
-      markMaterialBack = createMarkMaterial(markTexBack, THREE.BackSide);
-    }
-  }
-  if (torusMesh) {
-    torusMesh.geometry.dispose();
-    surfaceGroup.remove(torusMesh);
-  }
-  if (markMeshFront) surfaceGroup.remove(markMeshFront);
-  if (markMeshBack) surfaceGroup.remove(markMeshBack);
-  if (cutOverlayGroup) {
-    disposeObject3D(cutOverlayGroup);
-    surfaceGroup.remove(cutOverlayGroup);
-    cutOverlayGroup = null;
-  }
-  const R = getR(), r = getr();
-  let geo;
-  if (MAP_TYPE === 'sphere') {
-    geo = createCubeSphereGeometry();
-  } else if (MAP_TYPE === 'genus2') {
-    geo = createGenus2Geometry();
-  } else if (MAP_TYPE === 'projective') {
-    geo = createProjectiveGeometry();
-  } else if (MAP_TYPE === 'mobius') {
-    geo = createMobiusGeometry();
-  } else if (MAP_TYPE === 'klein') {
-    geo = createKleinGeometry();
-  } else {
-    geo = new THREE.TorusGeometry(R, r, 48, 128);
-  }
-  torusMesh = new THREE.Mesh(geo, torusMaterial);
-  torusMesh.position.set(0, 0, 0);
-  torusMesh.castShadow = true;
-  torusMesh.receiveShadow = true;
-  surfaceGroup.add(torusMesh);
-
-  if (MAP_TYPE === 'genus2' || MAP_TYPE === 'projective') {
-    markMeshFront = new THREE.Mesh(geo, markMaterialFront);
-    markMeshFront.renderOrder = 2;
-    surfaceGroup.add(markMeshFront);
-  } else {
-    markMeshFront = new THREE.Mesh(geo, markMaterialFront);
-    markMeshBack = new THREE.Mesh(geo, markMaterialBack);
-    markMeshFront.renderOrder = 2;
-    markMeshBack.renderOrder = 2;
-    surfaceGroup.add(markMeshFront);
-    surfaceGroup.add(markMeshBack);
-  }
-
-  cutOverlayGroup = createCutOverlayGroup();
-  if (cutOverlayGroup) {
-    cutOverlayGroup.visible = topologyHintsVisible;
-    surfaceGroup.add(cutOverlayGroup);
-  }
-}
-
-function getR() { return BASE_R * fieldScale; }
-function getr() { return BASE_R_TUBE * fieldScale; }
+function getR() { return BASE_R; }
+function getr() { return BASE_R_TUBE; }
 
 const CUBE_FACE_KEYS = ['F', 'R', 'B', 'L', 'U', 'D'];
 const CUBE_FACES = {
@@ -471,92 +414,12 @@ function cubeSpherePoint(faceKey, u01, v01) {
 }
 
 
-function createCubeSphereGeometry() {
-  const segments = 32;
-  const positions = [];
-  const uvs = [];
-  const indices = [];
-  const groups = [];
-  const row = segments + 1;
-
-  for (const [faceIndex, faceKey] of CUBE_FACE_KEYS.entries()) {
-    const offset = positions.length / 3;
-    const face = CUBE_FACES[faceKey];
-    const groupStart = indices.length;
-    for (let y = 0; y <= segments; y++) {
-      const v = y / segments;
-      for (let x = 0; x <= segments; x++) {
-        const u = x / segments;
-        const p = cubeSpherePoint(faceKey, u, v);
-        positions.push(p.x, p.y, p.z);
-        uvs.push(u, v);
-      }
-    }
-    for (let y = 0; y < segments; y++) {
-      for (let x = 0; x < segments; x++) {
-        const a = offset + y * row + x;
-        const b = offset + y * row + x + 1;
-        const c = offset + (y + 1) * row + x;
-        const d = offset + (y + 1) * row + x + 1;
-        const winding = face.r.clone().cross(face.d).dot(face.n);
-        if (winding > 0) indices.push(a, b, c, b, d, c);
-        else indices.push(a, c, b, b, c, d);
-      }
-    }
-    groups.push({ start: groupStart, count: indices.length - groupStart, materialIndex: faceIndex });
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  for (const group of groups) geo.addGroup(group.start, group.count, group.materialIndex);
-  geo.computeVertexNormals();
-  geo.computeBoundingSphere();
-  return geo;
-}
-
-const GENUS2_CENTER_OFFSET = 0.58;
-const GENUS2_RING_R = 0.58;
-const GENUS2_TUBE_R = 0.27;
-const GENUS2_SMOOTH = 0.18;
 const GENUS2_PATCH_CELLS = 6;
-const GENUS2_PATCH_RENDER_SEGMENTS = GENUS2_PATCH_CELLS * 2;
 const GENUS2_POLYCUBE_SCALE = { x: 0.58, y: 0.55, z: 0.54 };
 const GENUS2_BASE_FACE = 'G2_0_0_0_PZ';
 
-function smoothMin(a, b, k) {
-  const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (b - a) / k));
-  return b * (1 - h) + a * h - k * h * (1 - h);
-}
-
-function genus2TorusDistance(p, cx) {
-  const R = GENUS2_RING_R * fieldScale;
-  const r = GENUS2_TUBE_R * fieldScale;
-  const radial = Math.hypot(p.x - cx, p.y) - R;
-  return Math.hypot(radial, p.z) - r;
-}
-
-function genus2Field(x, y, z) {
-  const offset = GENUS2_CENTER_OFFSET * fieldScale;
-  const p = { x, y, z };
-  const left = genus2TorusDistance(p, -offset);
-  const right = genus2TorusDistance(p, offset);
-  return smoothMin(left, right, GENUS2_SMOOTH * fieldScale);
-}
-
-function genus2FieldGradient(x, y, z) {
-  const offset = GENUS2_CENTER_OFFSET * fieldScale;
-  function torus(cx) {
-    const px = x - cx, radial = Math.max(1e-12, Math.hypot(px, y));
-    const q = radial - GENUS2_RING_R * fieldScale, length = Math.max(1e-12, Math.hypot(q, z));
-    return { distance: length - GENUS2_TUBE_R * fieldScale,
-      gradient: new THREE.Vector3(q * px / (length * radial), q * y / (length * radial), z / length) };
-  }
-  const a = torus(-offset), b = torus(offset);
-  const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (b.distance - a.distance) / (GENUS2_SMOOTH * fieldScale)));
-  return a.gradient.multiplyScalar(h).addScaledVector(b.gradient, 1 - h);
-}
+function genus2Field(x, y, z) { return doubleTorus.value(x, y, z); }
+function genus2FieldGradient(x, y, z) { return doubleTorus.gradient(THREE, x, y, z); }
 
 function estimateGenus2Normal(x, y, z) {
   return genus2FieldGradient(x, y, z).normalize();
@@ -695,9 +558,9 @@ function genus2RawPoint(faceKey, u, v) {
   const face = topology.faceMap.get(faceKey) || topology.faceMap.get(topology.startFaceKey);
   const p = genus2VoxelPoint(face, u, v);
   return new THREE.Vector3(
-    p[0] * GENUS2_POLYCUBE_SCALE.x * fieldScale,
-    p[1] * GENUS2_POLYCUBE_SCALE.y * fieldScale,
-    p[2] * GENUS2_POLYCUBE_SCALE.z * fieldScale,
+    p[0] * GENUS2_POLYCUBE_SCALE.x,
+    p[1] * GENUS2_POLYCUBE_SCALE.y,
+    p[2] * GENUS2_POLYCUBE_SCALE.z,
   );
 }
 
@@ -707,7 +570,7 @@ function projectToGenus2Surface(point) {
     const value = genus2Field(p.x, p.y, p.z);
     // The position tolerance must be finer than the navigation derivative.
     // The former coarse tolerance introduced jumps in the tangent frame.
-    if (Math.abs(value) < 1e-10 * fieldScale) break;
+    if (Math.abs(value) < 1e-10) break;
     const gradient = genus2FieldGradient(p.x, p.y, p.z);
     p.addScaledVector(gradient, -value / Math.max(1e-12, gradient.lengthSq()));
   }
@@ -716,7 +579,7 @@ function projectToGenus2Surface(point) {
 
 function genus2SurfacePoint(faceKey, u, v, lift = 0) {
   const p = projectToGenus2Surface(genus2RawPoint(faceKey, u, v));
-  if (lift !== 0) p.addScaledVector(estimateGenus2Normal(p.x, p.y, p.z), lift * fieldScale);
+  if (lift !== 0) p.addScaledVector(estimateGenus2Normal(p.x, p.y, p.z), lift);
   return p;
 }
 
@@ -1068,261 +931,148 @@ function getGenus2CutSchema() {
   return genus2CutSchemaCache;
 }
 
-function createGenus2Geometry() {
-  const positions = [];
-  const uvs = [];
-  const topology = getGenus2Topology();
-  const segments = GENUS2_PATCH_RENDER_SEGMENTS;
-
-  function addVertex(p, u, v) {
-    positions.push(p.x, p.y, p.z);
-    uvs.push(u, v);
-  }
-
-  function addTriangle(a, b, c, auv, buv, cuv) {
-    const center = new THREE.Vector3().add(a).add(b).add(c).multiplyScalar(1 / 3);
-    const outward = estimateGenus2Normal(center.x, center.y, center.z);
-    const winding = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
-    if (winding.dot(outward) < 0) {
-      addVertex(a, auv.u, auv.v);
-      addVertex(c, cuv.u, cuv.v);
-      addVertex(b, buv.u, buv.v);
-    } else {
-      addVertex(a, auv.u, auv.v);
-      addVertex(b, buv.u, buv.v);
-      addVertex(c, cuv.u, cuv.v);
-    }
-  }
-
-  for (const face of topology.faces) {
-    for (let y = 0; y < segments; y++) {
-      const v0 = y / segments;
-      const v1 = (y + 1) / segments;
-      for (let x = 0; x < segments; x++) {
-        const u0 = x / segments;
-        const u1 = (x + 1) / segments;
-        const p00 = genus2SurfacePoint(face.key, u0, v0);
-        const p10 = genus2SurfacePoint(face.key, u1, v0);
-        const p01 = genus2SurfacePoint(face.key, u0, v1);
-        const p11 = genus2SurfacePoint(face.key, u1, v1);
-        addTriangle(p00, p10, p01, { u: u0, v: v0 }, { u: u1, v: v0 }, { u: u0, v: v1 });
-        addTriangle(p10, p11, p01, { u: u1, v: v0 }, { u: u1, v: v1 }, { u: u0, v: v1 });
-      }
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  let groupStart = 0;
-  const verticesPerFace = GENUS2_PATCH_RENDER_SEGMENTS * GENUS2_PATCH_RENDER_SEGMENTS * 6;
-  for (let i = 0; i < topology.faces.length; i++) {
-    geo.addGroup(groupStart, verticesPerFace, i);
-    groupStart += verticesPerFace;
-  }
-  const normals = [];
-  for (let i = 0; i < positions.length; i += 3) {
-    const normal = estimateGenus2Normal(positions[i], positions[i + 1], positions[i + 2]);
-    normals.push(normal.x, normal.y, normal.z);
-  }
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  geo.computeBoundingSphere();
-  return geo;
-}
-
-function createParametricGridGeometry(uSegments, vSegments, pointFn) {
-  const positions = [];
-  const uvs = [];
-  const indices = [];
-  const row = vSegments + 1;
-
-  for (let i = 0; i <= uSegments; i++) {
-    const u = i / uSegments;
-    for (let j = 0; j <= vSegments; j++) {
-      const v = j / vSegments;
-      const p = pointFn(u, v);
-      positions.push(p.x, p.y, p.z);
-      uvs.push(u, v);
-    }
-  }
-
-  for (let i = 0; i < uSegments; i++) {
-    for (let j = 0; j < vSegments; j++) {
-      const a = i * row + j;
-      const b = (i + 1) * row + j;
-      const c = i * row + j + 1;
-      const d = (i + 1) * row + j + 1;
-      indices.push(a, b, c, b, d, c);
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  geo.computeBoundingSphere();
-  return geo;
-}
-
-function mobiusPointUV(u01, v01) {
-  const u = u01 * Math.PI * 2;
-  const width = 0.48 * fieldScale;
-  const R = 1.22 * fieldScale;
-  const t = (v01 - 0.5) * 2 * width;
-  const twist = u / 2;
-  const radial = R + t * Math.cos(twist);
-  return new THREE.Vector3(
-    radial * Math.cos(u),
-    t * Math.sin(twist),
-    radial * Math.sin(u),
-  );
-}
-
-function createMobiusGeometry() {
-  return createParametricGridGeometry(128, 20, mobiusPointUV);
-}
-
-function projectivePointUV(u01, v01) {
-  return crossCapSurfacePoint(THREE, u01, v01, 1.35 * fieldScale);
-}
-
-function createProjectiveGeometry() {
-  return createParametricGridGeometry(128, 128, projectivePointUV);
-}
-
-function kleinPointUV(u01, v01) {
-  const u = u01 * Math.PI * 2;
-  const v = v01 * Math.PI * 2;
-  const tube = 2 * (1 - Math.cos(u) / 2);
-  let x;
-  let z;
-  if (u < Math.PI) {
-    x = 3 * Math.cos(u) * (1 + Math.sin(u)) + tube * Math.cos(u) * Math.cos(v);
-    z = -8 * Math.sin(u) - tube * Math.sin(u) * Math.cos(v);
-  } else {
-    x = 3 * Math.cos(u) * (1 + Math.sin(u)) + tube * Math.cos(v + Math.PI);
-    z = -8 * Math.sin(u);
-  }
-  const y = -tube * Math.sin(v);
-  const s = 0.185 * fieldScale;
-  return new THREE.Vector3(
-    x * s,
-    -z * s * 0.78,
-    y * s,
-  );
-}
-
-function createKleinGeometry() {
-  return createParametricGridGeometry(128, 32, kleinPointUV);
-}
+function mobiusPointUV(u01, v01) { return mobiusPoint(THREE, u01, v01); }
+function projectivePointUV(u01, v01) { return crossCapSurfacePoint(THREE, u01, v01, 1.35); }
+function kleinPointUV(u01, v01) { return kleinPoint(THREE, u01, v01); }
 
 /* ===========================
-   THREE.JS SETUP
+   THE WORLD ON SCREEN
    =========================== */
 const container = document.getElementById('canvas-container');
+const stageElement = document.getElementById('stage');
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xe6eee5, 9, 18);
 const surfaceGroup = new THREE.Group();
 scene.add(surfaceGroup);
 
-const DEFAULT_CAMERA_POSITION = new THREE.Vector3(2.94, 2.352, 4.62).multiplyScalar(0.8);
-const GENUS2_CAMERA_POSITION = new THREE.Vector3(2.75, 2.2, 4.32).multiplyScalar(0.8);
-const MOBILE_CAMERA_DISTANCE_SCALE = 0.95;
-const MOBILE_VIEW_QUERY = window.matchMedia('(max-width: 700px), (pointer: coarse) and (max-width: 980px)');
-
-const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 30);
-camera.position.copy(DEFAULT_CAMERA_POSITION);
-camera.lookAt(0, 0, 0);
-
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setSize(container.clientWidth, container.clientHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'high-performance' });
+if (renderer.debug) renderer.debug.checkShaderErrors = urlParams.get('debug') === '1';
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.02;
-container.appendChild(renderer.domElement);
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.NeutralToneMapping;
+stageElement.appendChild(renderer.domElement);
 
-// Lights
-const ambient = new THREE.HemisphereLight(0xfff9df, 0x9ebeb2, 1.65);
-scene.add(ambient);
-const key = new THREE.DirectionalLight(0xffefd6, 2.5);
-key.position.set(-3, 7, 6);
-key.castShadow = true;
-key.shadow.mapSize.set(2048, 2048);
-key.shadow.camera.left = key.shadow.camera.bottom = -3.8;
-key.shadow.camera.right = key.shadow.camera.top = 3.8;
-key.shadow.camera.near = 0.5;
-key.shadow.camera.far = 18;
-key.shadow.normalBias = 0.025;
-key.shadow.bias = -0.0001;
-key.shadow.radius = 3;
-scene.add(key);
-const rim = new THREE.DirectionalLight(0xd8edf4, 1.7);
-rim.position.set(4, 2, -5);
-scene.add(rim);
+// The landscape modules are optional. Everything below works without them.
+const world = window.createWorldSurface ? WORLDS[MAP_TYPE] : null;
+const looks = { THREE, renderer, scene, parent: surfaceGroup, mapType: MAP_TYPE, reducedMotion: REDUCED_MOTION };
+const stage = world && window.createWorldStage?.(looks);
+const ground = world && createWorldSurface(looks);
+const scenery = world && window.createWorldProps?.({ ...looks, geometry: ground.geometry });
+let torusMaterial = null;
+if (!ground) {
+  torusMaterial = new THREE.MeshStandardMaterial({ color: 0x77bca9, roughness: .8, side: THREE.DoubleSide });
+  surfaceGroup.add(new THREE.Mesh(createSurfaceGeometry(THREE, MAP_TYPE), torusMaterial));
+}
+if (!stage) scene.add(new THREE.HemisphereLight(0xfff9df, 0x9ebeb2, 3));
 
-// A soft studio shadow grounds the floating surface without adding obstacles.
-const shadowCanvas = document.createElement('canvas');
-shadowCanvas.width = shadowCanvas.height = 128;
-const shadowContext = shadowCanvas.getContext('2d');
-const shadowGradient = shadowContext.createRadialGradient(64, 64, 5, 64, 64, 64);
-shadowGradient.addColorStop(0, 'rgba(48,75,65,0.20)');
-shadowGradient.addColorStop(0.5, 'rgba(48,75,65,0.10)');
-shadowGradient.addColorStop(1, 'rgba(48,75,65,0)');
-shadowContext.fillStyle = shadowGradient;
-shadowContext.fillRect(0, 0, 128, 128);
-const studioShadow = new THREE.Mesh(
-  new THREE.PlaneGeometry(5, 4),
-  new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false }),
-);
-studioShadow.rotation.x = -Math.PI / 2;
-studioShadow.position.y = -1.9;
-scene.add(studioShadow);
+/* ---------- Camera: the world is turned, the viewer stays ---------- */
+const HOME_VIEW = world?.view || { turn: [0, 0, 0], distance: 4.2, width: 1.2 }; // See worlds.js.
+const VIEW_DIRECTION = new THREE.Vector3(2.94, 2.352, 4.62).normalize();
+const VIEW_MIN_DISTANCE = 2.2;
+const VIEW_MAX_DISTANCE = 9;
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 40);
+const UPRIGHT = new THREE.Quaternion(), turnAxis = new THREE.Vector3(), turnStep = new THREE.Quaternion();
+const HOME_TURN = new THREE.Quaternion().setFromEuler(new THREE.Euler(...HOME_VIEW.turn.map(THREE.MathUtils.degToRad), 'YXZ'));
+surfaceGroup.quaternion.copy(HOME_TURN);
+const spin = { x: 0, y: 0 };
+let zoom = 1, cameraDistance = 0, homing = false;
+let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 
-const VIEW_MIN_DISTANCE = 2.5;
-const VIEW_MAX_DISTANCE = 8;
+function homeDistance() {
+  const { distance, width } = HOME_VIEW;
+  return distance * Math.max(1, width / camera.aspect);
+}
+function setZoom(value) {
+  const home = homeDistance();
+  zoom = Math.max(VIEW_MIN_DISTANCE, Math.min(VIEW_MAX_DISTANCE, home * value)) / home;
+}
+// Turn about the screen's own axes, whatever the world's present attitude.
+function turnWorld(dx, dy) {
+  const angle = Math.hypot(dx, dy) * 0.008;
+  if (angle < 1e-5) return;
+  turnAxis.set(dy, dx, 0).normalize().applyQuaternion(camera.quaternion);
+  surfaceGroup.quaternion.premultiply(turnStep.setFromAxisAngle(turnAxis, angle)).normalize();
+  stage?.turn(turnAxis, angle);
+}
+function moveView(dt) {
+  const ease = rate => REDUCED_MOTION ? 1 : 1 - Math.exp(-dt * rate);
+  if (settling > 0) { settling -= dt; layoutView(); }
+  cameraDistance += (homeDistance() * zoom - cameraDistance) * ease(cameraDistance > homeDistance() * zoom * 1.02 ? 5 : 12);
+  camera.position.copy(VIEW_DIRECTION).multiplyScalar(cameraDistance);
+  camera.lookAt(0, 0, 0);
+  if (homing) {
+    surfaceGroup.quaternion.slerp(HOME_TURN, ease(9)); stage?.heavens.quaternion.slerp(UPRIGHT, ease(9));
+    homing = surfaceGroup.quaternion.angleTo(HOME_TURN) > .001;
+  } else if (!isSurfaceDragging && Math.hypot(spin.x, spin.y) > 4) {
+    turnWorld(spin.x * dt, spin.y * dt);
+    spin.x *= Math.exp(-dt * 6); spin.y *= Math.exp(-dt * 6);
+  }
+}
+// The canvas covers the page; the picture is centred on canvas-container.
+let canvasSize = '', settling = 0;
+function layoutView() {
+  const box = container.getBoundingClientRect(), width = stageElement.clientWidth, height = stageElement.clientHeight;
+  if (!width || !height) return;
+  camera.aspect = Math.max(.2, box.width / Math.max(1, box.height));
+  camera.setViewOffset(box.width, box.height, -box.left, -box.top, width, height);
+  if (canvasSize !== (canvasSize = [width, height, pixelRatio].join())) { renderer.setPixelRatio(pixelRatio); renderer.setSize(width, height); }
+  if (!stage) return;
+  stage.resize(width, height, pixelRatio, [(box.left + box.width / 2) / width, 1 - (box.top + box.height / 2) / height]);
+  // The moon hangs in the first free place of the sky.
+  const r = Math.max(12, Math.min(28, Math.min(width, height) * .031)), room = r + 12;
+  const taken = [...document.querySelectorAll('.place, .tally > *, .legend, #map-panel, .btn-row > *')].map(o => o.getBoundingClientRect());
+  const free = [[width - 2.6 * r, 3.4 * r], [width * .5, 2.4 * r], [box.left + 2.2 * r, box.top + 2.6 * r], [box.right - 2.2 * r, box.top + 2.6 * r]]
+    .find(([x, y]) => !taken.some(o => o.width && x > o.left - room && x < o.right + room && y > o.top - room && y < o.bottom + room));
+  camera.position.copy(VIEW_DIRECTION).multiplyScalar(cameraDistance || 4); camera.lookAt(0, 0, 0);
+  if (free) stage.hangMoon(camera, free[0] / width * 2 - 1, 1 - free[1] / height * 2, [r / width * 2, r / height * 2]); else stage.hangMoon(camera, 0, 0, null);
+}
+window.addEventListener('resize', layoutView);
+
+// Lower the resolution when frames come too slowly, unless that does not help,
+// and try the full one again after a calm while.
+const pace = { times: [], skip: 30, before: null, settled: false, calm: 0, retries: 2, full: pixelRatio };
+function watchPace(elapsed) {
+  if (pace.settled || document.hidden || elapsed <= 0 || elapsed > .5) return;
+  if (pace.skip > 0) { pace.skip--; return; }
+  pace.times.push(elapsed);
+  if (pace.times.length < 40) return;
+  const median = pace.times.sort((a, b) => a - b)[20];
+  pace.times = []; pace.skip = 12;
+  if (pace.before && median > pace.before.median * .93) { pixelRatio = pace.before.ratio; pace.settled = true; layoutView(); return; }
+  pace.before = null;
+  if (median < 1 / 45 || pixelRatio <= .75) {
+    pace.calm = median < 1 / 45 ? pace.calm + 1 : 0;
+    if (pixelRatio < pace.full && pace.calm > 14 && pace.retries > 0) { pace.retries--; pace.calm = 0; pixelRatio = Math.min(pace.full, pixelRatio / .78); layoutView(); }
+    return;
+  }
+  pace.calm = 0;
+  pace.before = { median, ratio: pixelRatio };
+  pixelRatio = Math.max(.75, pixelRatio * .78); layoutView();
+}
+
+/* ---------- Dragging and zooming ---------- */
 let isSurfaceDragging = false;
-let lastPointer = { x: 0, y: 0 };
+let lastPointer = { x: 0, y: 0, time: 0 };
 const surfacePointers = new Map();
 let pinchStartDistance = 0;
-let pinchStartCameraDistance = 0;
+let pinchStartZoom = 1;
 renderer.domElement.style.touchAction = 'none';
-
-window.addEventListener('resize', () => {
-  camera.aspect = container.clientWidth / container.clientHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(container.clientWidth, container.clientHeight);
-});
 
 function pointerDistance(points) {
   if (points.length < 2) return 0;
   return Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
 }
 
-function clampViewDistance(distance) {
-  return Math.max(VIEW_MIN_DISTANCE, Math.min(VIEW_MAX_DISTANCE, distance));
-}
-
-function setCameraDistance(distance) {
-  camera.position.setLength(clampViewDistance(distance));
-  camera.lookAt(0, 0, 0);
-}
-
 function beginSurfacePinch() {
-  const points = [...surfacePointers.values()];
-  pinchStartDistance = pointerDistance(points);
-  pinchStartCameraDistance = camera.position.length();
+  pinchStartDistance = pointerDistance([...surfacePointers.values()]);
+  pinchStartZoom = zoom;
 }
 
 renderer.domElement.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   e.preventDefault();
   surfacePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  isSurfaceDragging = true;
-  lastPointer = { x: e.clientX, y: e.clientY };
+  isSurfaceDragging = true; homing = false; spin.x = spin.y = 0;
+  lastPointer = { x: e.clientX, y: e.clientY, time: e.timeStamp || 0 };
   renderer.domElement.setPointerCapture(e.pointerId);
   if (surfacePointers.size >= 2) {
     isSurfaceDragging = false;
@@ -1336,17 +1086,14 @@ renderer.domElement.addEventListener('pointermove', e => {
   surfacePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (surfacePointers.size >= 2) {
     const distance = pointerDistance([...surfacePointers.values()]);
-    if (pinchStartDistance > 0 && distance > 0) {
-      setCameraDistance(pinchStartCameraDistance * (pinchStartDistance / distance));
-    }
+    if (pinchStartDistance > 0 && distance > 0) setZoom(pinchStartZoom * (pinchStartDistance / distance));
     return;
   }
   if (!isSurfaceDragging) return;
-  const dx = e.clientX - lastPointer.x;
-  const dy = e.clientY - lastPointer.y;
-  lastPointer = { x: e.clientX, y: e.clientY };
-  surfaceGroup.rotation.y += dx * 0.008;
-  surfaceGroup.rotation.x += dy * 0.008;
+  const dx = e.clientX - lastPointer.x, dy = e.clientY - lastPointer.y, time = e.timeStamp || 0, seconds = Math.max(.004, (time - lastPointer.time) / 1000);
+  lastPointer = { x: e.clientX, y: e.clientY, time };
+  turnWorld(dx, dy);
+  if (!REDUCED_MOTION) { spin.x += (dx / seconds - spin.x) * .4; spin.y += (dy / seconds - spin.y) * .4; }
 }, { passive: false });
 
 function stopSurfaceDrag(e) {
@@ -1356,18 +1103,18 @@ function stopSurfaceDrag(e) {
   if (e?.pointerId !== undefined && renderer.domElement.hasPointerCapture(e.pointerId)) {
     renderer.domElement.releasePointerCapture(e.pointerId);
   }
+  // A hand that rests before letting go does not throw the world.
+  if (e && e.timeStamp - lastPointer.time > 80) spin.x = spin.y = 0;
   if (surfacePointers.size === 0) {
     isSurfaceDragging = false;
     pinchStartDistance = 0;
-    pinchStartCameraDistance = 0;
     return;
   }
   if (surfacePointers.size === 1) {
     const remaining = [...surfacePointers.values()][0];
-    lastPointer = { ...remaining };
+    lastPointer = { ...remaining, time: e?.timeStamp ?? 0 };
     isSurfaceDragging = true;
     pinchStartDistance = 0;
-    pinchStartCameraDistance = 0;
     return;
   }
   beginSurfacePinch();
@@ -1376,241 +1123,11 @@ function stopSurfaceDrag(e) {
 renderer.domElement.addEventListener('pointerup', stopSurfaceDrag);
 renderer.domElement.addEventListener('pointercancel', stopSurfaceDrag);
 renderer.domElement.addEventListener('lostpointercapture', stopSurfaceDrag);
-renderer.domElement.addEventListener('wheel', e => {
+// The pause card lies over the world, which can still be looked at.
+for (const target of [renderer.domElement, document.getElementById('resumeBtn')]) target.addEventListener('wheel', e => {
   e.preventDefault();
-  const distance = camera.position.length();
-  setCameraDistance(distance * Math.exp(e.deltaY * 0.001));
+  setZoom(zoom * Math.exp(e.deltaY * 0.001));
 }, { passive: false });
-
-/* ===========================
-   DYNAMIC SURFACE TEXTURE
-   =========================== */
-const TEX_SIZE = 512;
-// Texture subdivisions are visual only and independent of the topology cuts.
-const SURFACE_GRID = {
-  torus: [40, 16], sphere: [8, 8], genus2: [4, 4],
-  mobius: [40, 6], projective: [24, 24], klein: [36, 20],
-};
-const texCanvas = document.createElement('canvas');
-const texCtx = texCanvas.getContext('2d');
-const markCanvasFront = document.createElement('canvas');
-const markCanvasBack = document.createElement('canvas');
-const markCtxFront = markCanvasFront.getContext('2d');
-const markCtxBack = markCanvasBack.getContext('2d');
-texCanvas.width = TEX_SIZE;
-texCanvas.height = TEX_SIZE;
-markCanvasFront.width = markCanvasBack.width = TEX_SIZE;
-markCanvasFront.height = markCanvasBack.height = TEX_SIZE;
-const cellPx = TEX_SIZE / CUT_GRID_SIZE;
-
-const surfaceTex = new THREE.CanvasTexture(texCanvas);
-surfaceTex.wrapS = surfaceTex.wrapT = THREE.ClampToEdgeWrapping;
-surfaceTex.colorSpace = THREE.SRGBColorSpace;
-// Keep canvas row 0 aligned with each parametrized face's v=0 edge.
-surfaceTex.flipY = false;
-const markTexFront = new THREE.CanvasTexture(markCanvasFront);
-const markTexBack = new THREE.CanvasTexture(markCanvasBack);
-markTexFront.wrapS = markTexFront.wrapT = THREE.ClampToEdgeWrapping;
-markTexBack.wrapS = markTexBack.wrapT = THREE.ClampToEdgeWrapping;
-markTexFront.colorSpace = markTexBack.colorSpace = THREE.SRGBColorSpace;
-markTexFront.flipY = false;
-markTexBack.flipY = false;
-const SPHERE_FACE_TEX_SIZE = 256;
-const sphereMarkCtxFront = {};
-const sphereMarkCtxBack = {};
-const sphereMarkTexFront = {};
-const sphereMarkTexBack = {};
-const GENUS2_FACE_TEX_SIZE = 192;
-const genus2MarkCtx = {};
-const genus2MarkTex = {};
-
-for (const faceKey of CUBE_FACE_KEYS) {
-  const frontCanvas = document.createElement('canvas');
-  const backCanvas = document.createElement('canvas');
-  frontCanvas.width = backCanvas.width = SPHERE_FACE_TEX_SIZE;
-  frontCanvas.height = backCanvas.height = SPHERE_FACE_TEX_SIZE;
-  sphereMarkCtxFront[faceKey] = frontCanvas.getContext('2d');
-  sphereMarkCtxBack[faceKey] = backCanvas.getContext('2d');
-  sphereMarkTexFront[faceKey] = new THREE.CanvasTexture(frontCanvas);
-  sphereMarkTexBack[faceKey] = new THREE.CanvasTexture(backCanvas);
-  sphereMarkTexFront[faceKey].wrapS = sphereMarkTexFront[faceKey].wrapT = THREE.ClampToEdgeWrapping;
-  sphereMarkTexBack[faceKey].wrapS = sphereMarkTexBack[faceKey].wrapT = THREE.ClampToEdgeWrapping;
-  sphereMarkTexFront[faceKey].colorSpace = sphereMarkTexBack[faceKey].colorSpace = THREE.SRGBColorSpace;
-  sphereMarkTexFront[faceKey].flipY = false;
-  sphereMarkTexBack[faceKey].flipY = false;
-}
-
-for (const face of getGenus2Topology().faces) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = GENUS2_FACE_TEX_SIZE;
-  genus2MarkCtx[face.key] = canvas.getContext('2d');
-  genus2MarkTex[face.key] = new THREE.CanvasTexture(canvas);
-  genus2MarkTex[face.key].wrapS = genus2MarkTex[face.key].wrapT = THREE.ClampToEdgeWrapping;
-  genus2MarkTex[face.key].colorSpace = THREE.SRGBColorSpace;
-  genus2MarkTex[face.key].flipY = false;
-}
-
-function createMarkMaterial(map, side) {
-  return new THREE.MeshBasicMaterial({
-    map,
-    transparent: true,
-    alphaTest: 0.03,
-    side,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
-  });
-}
-
-
-function drawCutLabel(ctx, label, x, y, color, radius) {
-  ctx.save();
-  ctx.fillStyle = color;
-  ctx.strokeStyle = 'rgba(6,16,24,0.9)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(x, y, radius, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#061018';
-  ctx.font = `${Math.max(9, Math.floor(radius * 1.25))}px monospace`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, x, y + 0.5);
-  ctx.restore();
-}
-
-function drawTorusCutMarks(ctx) {
-  if (MAP_TYPE !== 'torus') return;
-  const size = TEX_SIZE;
-  const x = TORUS_CUT_X * cellPx;
-  const y = TORUS_CUT_Y * cellPx;
-
-  ctx.save();
-  ctx.globalAlpha = 0.95;
-  ctx.lineCap = 'round';
-  ctx.lineWidth = 5;
-
-  ctx.strokeStyle = CUT_COLORS.a;
-  ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, size); ctx.stroke();
-  drawCutLabel(ctx, 'a', x, cellPx * 0.75, CUT_COLORS.a, cellPx * 0.38);
-
-  ctx.strokeStyle = CUT_COLORS.b;
-  ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
-  drawCutLabel(ctx, 'b', cellPx * 0.75, y, CUT_COLORS.b, cellPx * 0.38);
-  ctx.restore();
-}
-
-function drawProjectiveCutMarks(ctx) {
-  if (MAP_TYPE !== 'projective') return;
-  const size = TEX_SIZE;
-  const px = TEX_SIZE / CUT_GRID_SIZE;
-  ctx.save();
-  ctx.globalAlpha = 0.96;
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = CUT_COLORS.a;
-  ctx.lineWidth = 6;
-  ctx.strokeRect(3, 3, size - 6, size - 6);
-  drawCutLabel(ctx, 'a', size / 2, px * 0.55, CUT_COLORS.a, px * 0.34);
-  drawCutLabel(ctx, 'a', size / 2, size - px * 0.55, CUT_COLORS.a, px * 0.34);
-  drawCutLabel(ctx, 'a', px * 0.55, size / 2, CUT_COLORS.a, px * 0.34);
-  drawCutLabel(ctx, 'a', size - px * 0.55, size / 2, CUT_COLORS.a, px * 0.34);
-  ctx.restore();
-}
-
-function drawKleinCutMarks(ctx) {
-  if (MAP_TYPE !== 'klein') return;
-  const size = TEX_SIZE;
-  const px = TEX_SIZE / CUT_GRID_SIZE;
-  const x = KLEIN_CUT_A_X * px;
-  const y = KLEIN_CUT_B_Y * px;
-  ctx.save();
-  ctx.globalAlpha = 0.96;
-  ctx.lineCap = 'round';
-  ctx.lineWidth = 6;
-
-  ctx.strokeStyle = CUT_COLORS.a;
-  ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, size); ctx.stroke();
-  drawCutLabel(ctx, 'a', x, px * 0.75, CUT_COLORS.a, px * 0.34);
-
-  ctx.strokeStyle = CUT_COLORS.b;
-  ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
-  drawCutLabel(ctx, 'b', px * 0.75, y, CUT_COLORS.b, px * 0.34);
-  ctx.restore();
-}
-
-
-function drawTopologyCutMarks() {
-  if (!topologyHintsVisible) return;
-  drawTorusCutMarks(markCtxFront);
-  drawProjectiveCutMarks(markCtxFront);
-  drawKleinCutMarks(markCtxFront);
-  drawKleinCutMarks(markCtxBack);
-}
-
-function drawSurfaceGrid(ctx, size) {
-  const [columns, rows] = SURFACE_GRID[MAP_TYPE];
-  const width = size / columns, height = size / rows;
-  ctx.save();
-  ctx.fillStyle = 'rgba(255, 253, 239, 0.07)';
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < columns; x++) {
-      if ((x + y) % 2 === 0) ctx.fillRect(x * width, y * height, width, height);
-    }
-  }
-  ctx.strokeStyle = 'rgba(39, 58, 52, 0.2)';
-  ctx.lineWidth = Math.max(0.8, width * 0.055);
-  ctx.beginPath();
-  for (let x = 0; x <= columns; x++) {
-    ctx.moveTo(x * width, 0); ctx.lineTo(x * width, size);
-  }
-  ctx.stroke();
-  ctx.lineWidth = Math.max(0.8, height * 0.055);
-  ctx.beginPath();
-  for (let y = 0; y <= rows; y++) {
-    ctx.moveTo(0, y * height); ctx.lineTo(size, y * height);
-  }
-  ctx.stroke(); ctx.restore();
-}
-
-let textureHintState = null;
-function redrawTexture() {
-  // Surface and cut textures are static between hint toggles. Actors are meshes.
-  if (textureHintState === topologyHintsVisible) return;
-  textureHintState = topologyHintsVisible;
-  const ctx = texCtx;
-  const size = TEX_SIZE;
-
-  // Background
-  ctx.fillStyle = SURFACE_PALETTE[MAP_TYPE];
-  ctx.fillRect(0, 0, size, size);
-
-  drawSurfaceGrid(ctx, size);
-
-  markCtxFront.clearRect(0, 0, size, size);
-  markCtxBack.clearRect(0, 0, size, size);
-  for (const faceKey of CUBE_FACE_KEYS) {
-    sphereMarkCtxFront[faceKey].clearRect(0, 0, SPHERE_FACE_TEX_SIZE, SPHERE_FACE_TEX_SIZE);
-    sphereMarkCtxBack[faceKey].clearRect(0, 0, SPHERE_FACE_TEX_SIZE, SPHERE_FACE_TEX_SIZE);
-  }
-  for (const face of getGenus2Topology().faces) {
-    genus2MarkCtx[face.key].clearRect(0, 0, GENUS2_FACE_TEX_SIZE, GENUS2_FACE_TEX_SIZE);
-  }
-
-  drawTopologyCutMarks();
-
-  surfaceTex.needsUpdate = true;
-  markTexFront.needsUpdate = true;
-  markTexBack.needsUpdate = true;
-  for (const faceKey of CUBE_FACE_KEYS) {
-    sphereMarkTexFront[faceKey].needsUpdate = true;
-    sphereMarkTexBack[faceKey].needsUpdate = true;
-  }
-  for (const face of getGenus2Topology().faces) {
-    genus2MarkTex[face.key].needsUpdate = true;
-  }
-}
 
 /* ===========================
    COORDINATE SYSTEM
@@ -1705,12 +1222,13 @@ function atlasPointFromSphere(s) {
   return { face: null, u: Math.max(0, Math.min(1, (a + 1) / 2)), v: Math.max(0, Math.min(1, (b + 1) / 2)) };
 }
 
+const implicitSurface = MAP_TYPE === 'genus2' ? {
+  value: p => genus2Field(p.x, p.y, p.z),
+  gradient: p => genus2FieldGradient(p.x, p.y, p.z),
+} : null;
 const atlas = createSurfaceAtlas({ THREE, navigation, mapType: MAP_TYPE,
   sphereAt: atlasSpherePoint, sphereToPoint: atlasPointFromSphere, sphereScale: MAP_TYPE === 'projective' ? 1.35 : BASE_R,
-  implicitSurface: MAP_TYPE === 'genus2' ? {
-    value: p => genus2Field(p.x, p.y, p.z),
-    gradient: p => genus2FieldGradient(p.x, p.y, p.z),
-  } : null });
+  implicitSurface });
 navigation.setChartFactory(reference => atlas.createChart(reference));
 
 function randomSurfacePoint(random) {
@@ -1739,8 +1257,8 @@ function handleContinuousEvent(event) {
   else if (event.type === 'portal') addMsg(tr('passedPortal'), 'good');
   else if (event.type === 'cut') addMsg(event.info.failLabel || tr('failTrivial'), 'warn');
   else if (event.type === 'win') {
-    clearMsgTimer();
-    setMsg(event.info.winText || tr('winNontrivial', { label: event.info.label }), 'good');
+    clearMsgTimer(); setMsg('');
+    showWin(event.info.winText || tr('winNontrivial', { label: event.info.label }));
   }
 }
 
@@ -1759,198 +1277,104 @@ function syncContinuousState() {
   return state;
 }
 
+// Where a point of the surface is drawn. Two shapes differ on screen from the
+// ones the game moves on: the cross-cap and the thickness of the strip.
 function visualSurfaceFrame(item) {
   const frame = navigation.frame(item);
-  return MAP_TYPE === 'projective'
-    ? crossCapFrame(THREE, frame.position, frame.forward, 1.35 * fieldScale)
-    : frame;
-}
-
-function visualCellFrame(item) {
-  const frame = visualSurfaceFrame(item);
-  const state = continuousGame.state();
-  const passage = state.passages.find(p => Math.abs(item.s - p.s) < p.length * .5);
-  let teleportScale = 1;
-  if (passage) {
-    const t = Math.abs(item.s - passage.s) / (passage.length * .5);
-    teleportScale = .08 + .92 * t * t * (3 - 2 * t);
-  }
-  return { position: frame.position, normal: frame.normal, forward: frame.forward,
-    radius: state.radius * teleportScale, length: state.spacing * .65 * teleportScale, reach: state.radius * 4.2 };
-}
-
-function visualFrameBetween(from, to, t) {
-  return visualCellFrame(continuousGame.sampleAt(from.s + (to.s - from.s) * t));
+  if (MAP_TYPE === 'projective') return crossCapFrame(THREE, frame.position, frame.forward, 1.35);
+  if (MAP_TYPE === 'mobius') return mobiusSkinFrame(frame, item);
+  return frame;
 }
 
 const clayActors = createClayActors({
-  THREE, parent: surfaceGroup, frameAt: visualCellFrame, frameBetween: visualFrameBetween,
-  getState: () => continuousGame.state(),
+  THREE, parent: surfaceGroup, frameAt: visualSurfaceFrame, getState: () => continuousGame.state(),
+  burst: options => stage?.burst(options), ground: !world?.glass,
 });
 let portalActors = null;
 
-
-function disposeMaterial(material) {
-  if (Array.isArray(material)) {
-    material.forEach(disposeMaterial);
-    return;
-  }
-  if (!material) return;
-  if (material.map) material.map.dispose();
-  material.dispose();
+// Plants bow to the snake, and to everything the player has to see.
+const clearings = [];
+function openClearings(state) {
+  clearings.length = 0;
+  const open = (point, reach, ahead = 0) => {
+    const pose = clayActors.poseOf(point);
+    clearings.push({ position: pose.position.clone().addScaledVector(pose.up, .045).addScaledVector(pose.ahead, ahead), reach });
+  };
+  clayActors.spine.forEach((ring, i) => { if (i % 4 === 0) clearings.push({ position: ring.position, reach: .085 }); });
+  open(state.head, .11, .05); open(state.head, .10, .15);
+  for (const food of state.foods) open(food, .125);
+  for (const portal of state.portals) { open(portal, .16); open(navigation.oppositeSide(portal), .16); }
+  return clearings;
 }
 
-function disposeObject3D(object) {
-  object.traverse(child => {
-    if (child.geometry) child.geometry.dispose();
-    if (child.material) disposeMaterial(child.material);
+/* ===========================
+   CUTS, SHOWN WITH THE HINTS
+   =========================== */
+// Each cut as a path of surface points; two-sided surfaces list both sides.
+function cutPaths() {
+  const walk = (count, at) => Array.from({ length: count + 1 }, (_, i) => navigation.seed(...at(i / count)));
+  const cutU = TORUS_CUT_X / CUT_GRID_SIZE, cutV = TORUS_CUT_Y / CUT_GRID_SIZE;
+  if (MAP_TYPE === 'torus') return [{ label: 'a', seeds: walk(72, t => [cutU, t]) }, { label: 'b', seeds: walk(160, t => [t, cutV]) }];
+  if (MAP_TYPE === 'klein') return [
+    { label: 'a', seeds: walk(96, t => [KLEIN_CUT_A_X / CUT_GRID_SIZE, t]) }, { label: 'b', seeds: walk(200, t => [t, KLEIN_CUT_B_Y / CUT_GRID_SIZE]) },
+  ];
+  // The strip is glued along u = 0. The line runs around the band's section.
+  if (MAP_TYPE === 'mobius') return [{ label: 'a', closed: true, seeds: walk(96, t => t < .5 ? [0, 2 * t, null, 1] : [0, 2 - 2 * t, null, -1]) }];
+  if (MAP_TYPE === 'projective') return [{ label: 'a', closed: true, seeds: walk(160, t => {
+    const q = t * 4;
+    return q < 1 ? [q, 0] : q < 2 ? [1, q - 1] : q < 3 ? [3 - q, 1] : [0, 4 - q];
+  }) }];
+  if (MAP_TYPE === 'genus2') return getGenus2CutSchema().loops.map(({ label, points }, i) => {
+    const corners = points.map(p => projectToGenus2Surface(p)), curve = new THREE.CatmullRomCurve3(corners, false, 'centripetal');
+    const places = curve.getPoints(corners.length * 4).map(p => projectToGenus2Surface(p));
+    return { label, places, points: places.map(p => p.clone().addScaledVector(estimateGenus2Normal(p.x, p.y, p.z), .006 + i * .003)) };
   });
+  return [];
 }
 
-function makeCutTube(points, color, radius, closed = false) {
-  const curve = new THREE.CatmullRomCurve3(points, closed);
-  const geometry = new THREE.TubeGeometry(curve, Math.max(8, points.length * 2), radius * fieldScale, 10, closed);
-  const material = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(color),
-    transparent: true,
-    opacity: 0.98,
-    depthWrite: false,
-    depthTest: false,
-  });
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.renderOrder = 4;
-  return mesh;
-}
-
-function makeCutPolylineTube(points, color, radius, depthTest = false) {
-  if (points.length < 2) return new THREE.Group();
-  const path = new THREE.CurvePath();
-  for (let i = 1; i < points.length; i++) {
-    path.add(new THREE.LineCurve3(points[i - 1], points[i]));
-  }
-  const geometry = new THREE.TubeGeometry(path, Math.max(8, points.length * 2), radius * fieldScale, 10, false);
-  const material = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(color),
-    transparent: true,
-    opacity: 0.98,
-    depthWrite: false,
-    depthTest,
-  });
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.renderOrder = 4;
-  return mesh;
-}
-
-function makeCutLabelSprite(label, color, scale) {
-  const canvas = document.createElement('canvas');
-  const size = 96;
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, size, size);
-  ctx.fillStyle = color;
-  ctx.strokeStyle = 'rgba(6,16,24,0.92)';
-  ctx.lineWidth = 8;
-  ctx.beginPath();
-  ctx.arc(size / 2, size / 2, size * 0.34, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#061018';
-  ctx.font = 'bold 42px monospace';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, size / 2, size / 2 + 2);
-
+function makeCutLabel(label, color) {
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+  canvas.width = canvas.height = 128;
+  ctx.fillStyle = '#0d1230'; ctx.beginPath(); ctx.arc(64, 64, 50, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = color; ctx.lineWidth = 9; ctx.stroke();
+  ctx.fillStyle = '#fff8e6'; ctx.font = 'italic 700 74px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, 63, 58);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const material = new THREE.SpriteMaterial({
-    map: texture,
-    transparent: true,
-    depthWrite: false,
-    depthTest: false,
-  });
-  const sprite = new THREE.Sprite(material);
-  sprite.scale.set(scale * fieldScale, scale * fieldScale, scale * fieldScale);
-  sprite.renderOrder = 5;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, depthTest: false, toneMapped: false }));
+  sprite.scale.setScalar(.17); sprite.renderOrder = 12;
   return sprite;
 }
 
-function sampleParametricLoop(pointFn, count, uvAt) {
-  const points = [];
-  for (let i = 0; i < count; i++) {
-    const uv = uvAt(i / count);
-    points.push(pointFn(uv.u, uv.v));
-  }
-  return points;
-}
-
-function sampleParametricPath(pointFn, segments, uvAt) {
-  const points = [];
-  for (let i = 0; i <= segments; i++) {
-    const uv = uvAt(i / segments);
-    points.push(pointFn(uv.u, uv.v));
-  }
-  return points;
-}
-
-function projectiveBoundaryOverlayPoints() {
-  return sampleParametricLoop(projectivePointUV, 96, t => {
-    const q = t * 4;
-    if (q < 1) return { u: q, v: 0 };
-    if (q < 2) return { u: 1, v: q - 1 };
-    if (q < 3) return { u: 3 - q, v: 1 };
-    return { u: 0, v: 4 - q };
-  });
-}
-
-function kleinCutOverlayPaths() {
-  const uA = KLEIN_CUT_A_X / CUT_GRID_SIZE;
-  const vB = KLEIN_CUT_B_Y / CUT_GRID_SIZE;
-  return [
-    {
-      label: 'a',
-      color: CUT_COLORS.a,
-      points: sampleParametricPath(kleinPointUV, 128, t => ({ u: uA, v: t })),
-    },
-    {
-      label: 'b',
-      color: CUT_COLORS.b,
-      points: sampleParametricPath(kleinPointUV, 160, t => ({ u: t, v: vB })),
-    },
-  ];
-}
-
 function createCutOverlayGroup() {
-  if (!LOOP_WIN_MAPS.has(MAP_TYPE)) return null;
   const group = new THREE.Group();
   group.name = 'cut-overlay';
-
-  if (MAP_TYPE === 'torus') {
-    return null;
-  } else if (MAP_TYPE === 'genus2') {
-    for (const loop of getGenus2CutSchema().loops) {
-      group.add(makeCutTube(loop.points, loop.color, 0.014, false));
-      const sprite = makeCutLabelSprite(loop.label, loop.color, 0.13);
-      const labelPoint = loop.points[Math.floor(loop.points.length / 2)] || loop.points[0];
-      sprite.position.copy(labelPoint);
-      group.add(sprite);
-    }
-  } else if (MAP_TYPE === 'projective') {
-    const points = projectiveBoundaryOverlayPoints();
-    group.add(makeCutTube(points, CUT_COLORS.a, 0.012, true));
-    const sprite = makeCutLabelSprite('a', CUT_COLORS.a, 0.13);
-    sprite.position.copy(points[Math.floor(points.length * 0.12)] || points[0]);
-    group.add(sprite);
-  } else if (MAP_TYPE === 'klein') {
-    for (const path of kleinCutOverlayPaths()) {
-      group.add(makeCutPolylineTube(path.points, path.color, 0.012, false));
-      const sprite = makeCutLabelSprite(path.label, path.color, 0.13);
-      const labelPoint = path.points[Math.floor(path.points.length / 3)] || path.points[0];
-      sprite.position.copy(labelPoint);
-      group.add(sprite);
-    }
+  for (const { label, closed = false, seeds, points: ready } of cutPaths()) {
+    const points = ready || seeds.map(seed => { const f = visualSurfaceFrame(seed); return f.position.clone().addScaledVector(f.normal, .004); });
+    const color = CUT_COLORS[label], curve = new THREE.CatmullRomCurve3(closed ? points.slice(0, -1) : points, closed, 'centripetal');
+    const geometry = new THREE.TubeGeometry(curve, points.length * 2, .0095, 8, closed);
+    // Bright where it is in view, a hint of it where the ground hides it.
+    const seen = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, toneMapped: false }));
+    const covered = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, toneMapped: false, transparent: true, opacity: .28, depthWrite: false, depthFunc: THREE.GreaterDepth }));
+    seen.renderOrder = 1; covered.renderOrder = 3;
+    const sprite = makeCutLabel(label, color);
+    sprite.position.copy(points.reduce((best, p) => p.dot(VIEW_DIRECTION) > best.dot(VIEW_DIRECTION) ? p : best)).multiplyScalar(1.07);
+    group.add(seen, covered, sprite);
   }
+  return group;
+}
 
-  return group.children.length > 0 ? group : null;
+let cutOverlayGroup = null, cutLines = [];
+function showCuts(visible) {
+  if (visible && !cutOverlayGroup) {
+    cutOverlayGroup = createCutOverlayGroup();
+    surfaceGroup.add(cutOverlayGroup);
+    // The same lines on the chart, from whichever side the snake is on.
+    cutLines = cutPaths().map(({ label, seeds, places }) => ({ label, color: CUT_COLORS[label],
+      runs: places ? [places.map(place => ({ place }))]
+        : (['klein', 'projective'].includes(MAP_TYPE) ? [1, -1] : [1]).map(side => seeds.map(seed => chartView.projector.place({ ...seed, side: seed.side * side }))) }));
+  }
+  if (cutOverlayGroup) cutOverlayGroup.visible = visible;
 }
 
 /* ===========================
@@ -2499,10 +1923,8 @@ function loopWordLabel(word) {
 }
 
 function setPi1Text(id, text, warn = false) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  el.textContent = text;
-  el.className = 'pi1-val' + (warn ? ' pi1-warn' : '');
+  setText(id, text);
+  setProperty(id, 'className', 'pi1-val' + (warn ? ' pi1-warn' : ''));
 }
 
 function describeTorusMove(from, moveDir) {
@@ -2695,8 +2117,7 @@ function topologyDifferenceInfo(fromTopo, toTopo, closure = null) {
 }
 
 function updatePi1Panel() {
-  const panel = document.getElementById('pi1-panel');
-  panel.style.display = topologyHintsVisible && PI1_PANEL_MAPS.has(MAP_TYPE) ? 'block' : 'none';
+  setProperty('pi1-panel', 'display', topologyHintsVisible && PI1_PANEL_MAPS.has(MAP_TYPE) ? 'block' : 'none');
   if (!topologyHintsVisible || !PI1_PANEL_MAPS.has(MAP_TYPE) || !snake.length) return;
   const head = snake[0], tail = snake[snake.length - 1];
   const last = pi1LastStep || { step: tr('notMoved'), cut: '-', det: '-' };
@@ -2723,7 +2144,6 @@ let foods = [];
 /* ===========================
    GAME STATE
    =========================== */
-let fieldScale = 1.0;
 let score, speed, best, running, paused;
 let msgTimer = null;
 let topologyHintsVisible = false;
@@ -2740,14 +2160,26 @@ function victoryGoalText() {
 
 function updateUI() {
   syncContinuousState();
-  document.getElementById('score').textContent = score;
-  document.getElementById('best').textContent = best;
-  document.getElementById('goalText').textContent = victoryGoalText();
-  document.getElementById('pauseOverlay').style.display = paused ? 'flex' : 'none';
-  document.getElementById('pauseBtn').textContent = paused ? tr('resume') : tr('pause');
-  document.getElementById('topologyHintsBtn').textContent = topologyHintsVisible ? tr('hideHints') : tr('showHints');
+  setText('score', String(score));
+  setText('best', String(best));
+  setProperty('pauseOverlay', 'display', paused ? 'flex' : 'none');
+  setText('pauseLabel', tr(paused ? 'resume' : 'pause'));
+  setProperty('pauseBtn', 'className', 'icon-button' + (paused ? ' paused' : ''));
+  setText('hintsLabel', tr(topologyHintsVisible ? 'hideHints' : 'showHints'));
+  setProperty('topologyHintsBtn', 'className', 'icon-button' + (topologyHintsVisible ? ' on' : ''));
 }
 
+// Leave a moment to enjoy the closed loop before the card covers part of it.
+let winTimer = null;
+function showWin(text) {
+  setText('winText', text); setText('winScore', String(continuousGame.state().score)); setText('winBest', String(best));
+  winTimer = setTimeout(() => setProperty('winOverlay', 'display', 'flex'), 1300);
+}
+function hideWin() {
+  if (winTimer) clearTimeout(winTimer);
+  winTimer = null;
+  setProperty('winOverlay', 'display', 'none');
+}
 
 function togglePause() {
   if (!continuousGame.state().running) return;
@@ -2758,15 +2190,17 @@ function togglePause() {
 
 function toggleTopologyHints() {
   topologyHintsVisible = !topologyHintsVisible;
-  if (cutOverlayGroup) cutOverlayGroup.visible = topologyHintsVisible;
+  showCuts(topologyHintsVisible);
   updatePi1Panel();
+  // The world makes room for the panel.
+  setProperty('canvas-container', 'className', topologyHintsVisible && PI1_PANEL_MAPS.has(MAP_TYPE) ? 'beside-panel' : '');
+  settling = .5;
   updateUI();
 }
 
 function setMsg(text, cls) {
-  const el = document.getElementById('msg');
-  el.textContent = text;
-  el.className = 'msg-area' + (cls ? ' ' + cls : '');
+  if (text) setText('msg', text); // An old message fades away with its words.
+  setProperty('msg', 'className', 'msg-area' + (cls ? ' ' + cls : '') + (text ? ' shown' : ''));
 }
 
 function clearMsgTimer() {
@@ -2794,14 +2228,8 @@ function addMsg(text, cls, duration = 1600) {
    CAMERA
    =========================== */
 function resetCamera() {
-  const position = (MAP_TYPE === 'genus2' ? GENUS2_CAMERA_POSITION : DEFAULT_CAMERA_POSITION).clone();
-  if (MAP_TYPE === 'genus2' || MAP_TYPE === 'klein') position.multiplyScalar(0.85);
-  if (MOBILE_VIEW_QUERY.matches) position.multiplyScalar(MOBILE_CAMERA_DISTANCE_SCALE);
-  camera.position.copy(position);
-  camera.lookAt(0, 0, 0);
-  surfaceGroup.rotation.set(0, 0, 0);
+  zoom = 1; spin.x = spin.y = 0; homing = true;
 }
-
 
 /* ===========================
    INPUT
@@ -2813,6 +2241,8 @@ function updateSteering() {
   const left = steeringKeys.has('arrowleft') || steeringKeys.has('a') || [...steeringPointers.values()].includes(-1);
   const right = steeringKeys.has('arrowright') || steeringKeys.has('d') || [...steeringPointers.values()].includes(1);
   continuousGame.setTurn(Number(right) - Number(left));
+  setProperty('steerLeft', 'className', 'steer left' + (left ? ' on' : ''));
+  setProperty('steerRight', 'className', 'steer right' + (right ? ' on' : ''));
 }
 function clearSteering() {
   steeringKeys.clear(); steeringPointers.clear(); updateSteering();
@@ -2834,13 +2264,15 @@ function pauseWhenInactive() {
   for (const pointerId of surfacePointers.keys()) {
     if (renderer.domElement.hasPointerCapture(pointerId)) renderer.domElement.releasePointerCapture(pointerId);
   }
-  surfacePointers.clear(); isSurfaceDragging = false; pinchStartDistance = 0;
+  surfacePointers.clear(); isSurfaceDragging = false; pinchStartDistance = 0; spin.x = spin.y = 0;
   if (continuousGame.state().running) continuousGame.setPaused(true);
   updateUI();
 }
 window.addEventListener('blur', pauseWhenInactive);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseWhenInactive(); });
 document.getElementById('restart').addEventListener('click', init);
+document.getElementById('againBtn').addEventListener('click', init);
+document.getElementById('resumeBtn').addEventListener('click', togglePause);
 
 document.getElementById('pauseBtn').addEventListener('click', togglePause);
 document.getElementById('topologyHintsBtn').addEventListener('click', toggleTopologyHints);
@@ -2851,10 +2283,7 @@ document.getElementById('resetCam').addEventListener('click', resetCamera);
    =========================== */
 function init() {
   applyStaticText();
-  fieldScale = 1.0;
-  ensureSurfaceGeometry();
-  textureHintState = null;
-  clearMsgTimer(); clearSteering(); pi1LastStep = null;
+  clearMsgTimer(); clearSteering(); hideWin(); pi1LastStep = null;
   chartView.reset();
   best = parseInt(localStorage.getItem('snake3dBest_' + MAP_TYPE) || '0');
   const start = MAP_TYPE === 'sphere' ? navigation.seed(0.52, 0.52, 'F')
@@ -2868,6 +2297,8 @@ function init() {
       getState: () => continuousGame.state() });
   }
   setMsg(''); updateUI(); resetCamera();
+  // Arrive from a little further away.
+  cameraDistance = homeDistance() * (REDUCED_MOTION ? 1 : 1.35);
 }
 
 /* ===========================
@@ -2901,11 +2332,30 @@ bindChartControlSurface(mapCanvas);
 bindChartControlSurface(document.getElementById('map-panel'));
 bindChartControlSurface(touchControlZone);
 
-const chartView = createChartView({ THREE, canvas: mapCanvas, parent: surfaceGroup, atlas, navigation, frameAt: visualSurfaceFrame,
+// With the landscape loaded, the chart shows the true ground and its landmarks.
+const lens = ground && window.createWorldChart?.({ THREE, renderer, mapType: MAP_TYPE, surface: ground });
+const icons = lens ? createWorldIcons({ THREE, renderer, models: { ...scenery?.models, ...createFoodModels(THREE) },
+  types: [...new Set((scenery?.placed || []).map(item => item.type)), ...Object.keys(FOOD_DEF)] }) : null;
+let lensView = null;
+const chartView = createChartView({ THREE, canvas: mapCanvas, parent: surfaceGroup, atlas, navigation, mapType: MAP_TYPE, implicitSurface,
+  frameAt: visualSurfaceFrame, colors: FOOD_TINT, icons, landmarks: scenery?.placed || [], lines: () => topologyHintsVisible ? cutLines : [],
   radius: MAP_TYPE === 'genus2' ? 0.63 : MAP_TYPE === 'mobius' ? 1.2 : undefined,
   unfold: MAP_TYPE === 'genus2' || MAP_TYPE === 'mobius',
-  colors: Object.fromEntries(Object.entries(FOOD_DEF).map(([key, value]) => [key, '#' + value.color.toString(16).padStart(6, '0')])) });
-function drawMiniMap() { chartView.update(continuousGame.state()); }
+  drawGround: lens ? view => { ground.setChart(view.chart); lensView = view; } : null });
+for (const item of scenery?.placed || []) {
+  // Which side of a two-sided surface something stands on is told by its normal.
+  const point = navigation.seed(item.uv[0], item.uv[1]);
+  if (MAP_TYPE === 'mobius' || MAP_TYPE === 'klein') point.side = navigation.frame(point).normal.dot(item.normal) < 0 ? -1 : 1;
+  if (MAP_TYPE === 'projective') {
+    const ahead = new THREE.Vector3(item.lift.y, -item.lift.x, .001);
+    item.anchor = { place: item.lift.clone().normalize().multiplyScalar(crossCapFrame(THREE, item.lift, ahead).normal.dot(item.normal) < 0 ? -1 : 1) };
+  } else item.anchor = MAP_TYPE === 'sphere' ? { place: item.position.clone().normalize() }
+    : MAP_TYPE === 'genus2' ? { place: item.position } : chartView.projector.place(point);
+}
+if (icons) for (const [id, type] of [['scoreIcon', 'grow'], ...Object.keys(FOOD_DEF).map(type => [type + 'Icon', type])]) {
+  document.getElementById(id).style.backgroundImage = 'url(' + icons[type].canvas.toDataURL() + ')';
+}
+function drawMiniMap(now = 0) { chartView.update(continuousGame.state(), now); }
 
 /* ===========================
    RENDER LOOP
@@ -2915,20 +2365,31 @@ function render(now = performance.now()) {
   const elapsed = lastRenderTime === null ? 0 : (now - lastRenderTime) / 1000;
   lastRenderTime = now;
   continuousGame.update(elapsed);
-  syncContinuousState();
-  redrawTexture();
+  const state = syncContinuousState(), seconds = now / 1000, dt = Math.max(0, Math.min(elapsed, .05));
+  moveView(dt);
   clayActors.update(now);
   portalActors?.update();
-  drawMiniMap();
+  drawMiniMap(now);
+  stage?.update(seconds, dt);
+  ground?.update(REDUCED_MOTION ? 0 : seconds);
+  scenery?.update({ time: seconds, dt, near: openClearings(state) });
   updatePi1Panel();
   updateUI();
   renderer.render(scene, camera);
+  if (lensView) {
+    const box = mapCanvas.getBoundingClientRect();
+    lens.draw({ reaches: lensView.reaches, rect: { left: box.left, top: box.top, size: box.width }, height: stageElement.clientHeight });
+  }
+  watchPace(elapsed);
 }
 
 let lastRenderTime = null;
+layoutView();
 init();
-if (urlParams.get('debug') === '1') window.snakeDebug = { game: continuousGame, navigation, atlas, chartView, clayActors, portalActors, surfacePoint, surfaceFrame: visualSurfaceFrame, THREE };
+if (urlParams.get('debug') === '1') window.snakeDebug = { game: continuousGame, navigation, atlas, chartView, clayActors, portalActors, surfacePoint, surfaceFrame: visualSurfaceFrame, THREE,
+  renderer, scene, camera, surfaceGroup, stage, scenery };
 render();
+document.getElementById('loading').style.display = 'none';
 </script>
 </body>
 </html>

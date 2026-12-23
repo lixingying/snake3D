@@ -8,8 +8,9 @@ The goal is usually to form an Ouroboros: the snake closes into a loop. Differen
 
 ## Features
 
-- Six playable surfaces: sphere, torus, genus 2, Mobius strip, projective plane (cross-cap), and Klein bottle.
-- Side-by-side manifold and local chart views, with the chart boundary marked on the surface.
+- Six playable surfaces, each a small world of its own: the Meadow (sphere), the Lagoon (torus), the Snowfield (genus 2), the Dunes (Mobius strip), the Crystal Grotto (projective plane, drawn as a cross-cap), and the Bottled Sea (Klein bottle, made of glass).
+- Side-by-side manifold and local chart views. The chart shows the ground around the snake, and its boundary is marked on the surface.
+- The snake can be seen through the surface when it is on the far side.
 - Surface-specific loop detection.
 - Optional topology hints showing cuts and the current group calculation.
 - English and Chinese UI.
@@ -18,7 +19,7 @@ The goal is usually to form an Ouroboros: the snake closes into a loop. Differen
 
 ## Play
 
-Open `index.html` in a browser and choose a surface. Use the Classic / New version button at the top left to switch between the original grid-based game and this continuous-movement version. Both versions are included; the original is in `classic/`.
+Open `index.html` in a browser and choose a surface. The Classic / New version button switches between the original grid-based game and this continuous-movement version. Both versions are included; the original is in `classic/`.
 
 ## Controls
 
@@ -47,16 +48,28 @@ Mobile:
 
 ## Customization
 
-Visual settings are in `snake3d.html`, `clay-actors.js`, `chart-view.js`, and `style.css`; movement settings are in `continuous-snake.js`, with local coordinates in `surface-atlas.js`.
+The rules and the looks are kept apart. Movement settings are in `continuous-snake.js`, with local coordinates in `surface-atlas.js`. The files below only change how the game looks; the page also runs without the `world-*.js` files, on plain surfaces.
 
-- Initial speed: `INITIAL_SPEED_MS`. Smaller values are faster.
-- Genus-2 default camera: `GENUS2_CAMERA_POSITION`.
-- Mobile camera zoom: `MOBILE_CAMERA_DISTANCE_SCALE`. Smaller values zoom in more on mobile.
+| File | What it holds |
+|---|---|
+| `worlds.js` | Each world's colors, sky, light, ground, plants, and opening view |
+| `world-terrain.js`, `world-surface.js` | Noise, land and water, and the material of the surface |
+| `world-props.js` | Trees, houses, crystals, corals, and how they bend under the snake |
+| `world-stage.js` | Sky, stars, moon, light, snow, bubbles, and sparks |
+| `clay-actors.js` | The snake and the foods |
+| `surface-portals.js` | Portals |
+| `chart-view.js`, `world-chart.js` | The local chart and its ground |
+| `surface-models.js` | Shapes of the surfaces, shared with the rules |
+| `world-gallery.js` | The worlds on the home page |
+| `style.css` | Interface of both pages |
+
+- Initial speed: `INITIAL_SPEED_MS` in `snake3d.html`. Smaller values are faster.
+- Opening view of a surface: `view` in `worlds.js` (attitude in degrees, distance, and the width to keep in sight on narrow screens).
 - Snake length, radius, and turning speed: `initialLength`, `segmentLength`, `radius`, `turnRate`. Start with 4 segments; each growth food adds one segment (0.15 length units).
 - Projective-plane portals: `PROJECTIVE_PORTALS` in `snake3d.html`. Start with one; every 5 seconds of play, a 40% chance to spawn another, up to two. Each lasts 60 seconds and remains active until the tail teleports.
-- Food weights and colors: `FOOD_DEF`.
+- Food weights: `FOOD_DEF` in `snake3d.html`. Food colors: `FOOD_TINT` in `clay-actors.js`.
 
-The index page previews can either use the built-in rotating 3D previews or custom images. To use a custom image, set `data-image` on a `.map-card` in `index.html`.
+The home page shows the living worlds. To show a picture instead, set `data-image` on a `.map-card` in `index.html`.
 
 ## Repository
 
@@ -88,8 +101,9 @@ Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏�
 
 ## 功能
 
-- 六张曲面地图：球面、环面、双孔曲面、莫比乌斯带、射影平面（交叉帽）、克莱因瓶。
-- 左侧 3D 曲面、右侧局部地图，曲面上的边线标出局部地图对应的范围。
+- 六张曲面地图，每张是一个小世界：草甸（球面）、环礁（环面）、雪原（双孔曲面）、沙丘（莫比乌斯带）、晶洞（射影平面，画成交叉帽）、瓶中海（克莱因瓶，玻璃做的）。
+- 左侧 3D 曲面、右侧局部地图。局部地图画出蛇周围的地面，曲面上的边线标出它对应的范围。
+- 蛇走到曲面背面时，可以透过曲面看到它的轮廓。
 - 针对不同曲面的环路判定。
 - 可选拓扑提示：显示 cut 和当前群计算。
 - 英文和中文界面。
@@ -98,7 +112,7 @@ Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏�
 
 ## 运行
 
-用浏览器打开 `index.html`，然后选择曲面即可。首页左上角的“原版 / 新版”按钮可切换格子移动的原版与连续移动的新版。本分支同时包含两个版本，原版位于 `classic/`。
+用浏览器打开 `index.html`，然后选择曲面即可。首页的“原版 / 新版”按钮可切换格子移动的原版与连续移动的新版。本分支同时包含两个版本，原版位于 `classic/`。
 
 ## 操作
 
@@ -127,16 +141,28 @@ Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏�
 
 ## 自定义参数
 
-画面设置在 `snake3d.html`、`clay-actors.js`、`chart-view.js` 和 `style.css` 中，运动参数在 `continuous-snake.js` 中，局部坐标在 `surface-atlas.js` 中。
+规则和画面是分开的。运动参数在 `continuous-snake.js` 中，局部坐标在 `surface-atlas.js` 中。下面这些文件只影响画面；没有 `world-*.js` 时页面也能玩，只是曲面变成素色。
 
-- 初始速度：`INITIAL_SPEED_MS`。数值越小，蛇越快。
-- 双孔曲面默认相机：`GENUS2_CAMERA_POSITION`。
-- 手机端相机距离：`MOBILE_CAMERA_DISTANCE_SCALE`。数值越小，手机端越放大。
+| 文件 | 内容 |
+|---|---|
+| `worlds.js` | 每个世界的配色、天空、光照、地面、植被和开场视角 |
+| `world-terrain.js`、`world-surface.js` | 噪声、陆地和水面、曲面的材质 |
+| `world-props.js` | 树、房子、水晶、珊瑚，以及蛇经过时它们怎么弯下去 |
+| `world-stage.js` | 天空、星星、月亮、光照、雪花、气泡和火花 |
+| `clay-actors.js` | 蛇和食物 |
+| `surface-portals.js` | 传送门 |
+| `chart-view.js`、`world-chart.js` | 局部地图和它的地面 |
+| `surface-models.js` | 各曲面的形状，规则也用它 |
+| `world-gallery.js` | 首页上的六个世界 |
+| `style.css` | 两个页面的界面 |
+
+- 初始速度：`snake3d.html` 中的 `INITIAL_SPEED_MS`。数值越小，蛇越快。
+- 每个曲面的开场视角：`worlds.js` 中的 `view`（姿态角度、距离，以及窄屏上要保证看到的宽度）。
 - 蛇的长度、粗细和转向速度：`initialLength`、`segmentLength`、`radius`、`turnRate`。初始 4 节，每个增长食物增加 1 节，每节长度为 0.15。
 - 射影平面传送点：`snake3d.html` 中的 `PROJECTIVE_PORTALS`。开局一个，游玩时每 5 秒有 40% 概率新增，同时最多两个；持续 60 秒，蛇身尚在传送时等蛇尾通过再消失。
-- 食物权重和颜色：`FOOD_DEF`。
+- 食物权重：`snake3d.html` 中的 `FOOD_DEF`。食物颜色：`clay-actors.js` 中的 `FOOD_TINT`。
 
-首页预览可以使用内置的旋转 3D 预览，也可以换成自己的图片。要换图，在 `index.html` 的 `.map-card` 上填写 `data-image`。
+首页直接显示六个活动的小世界。想换成自己的图片，在 `index.html` 的 `.map-card` 上填写 `data-image`。
 
 ## 权利、许可证与署名
 
