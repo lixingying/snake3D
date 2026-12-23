@@ -1145,17 +1145,18 @@ function genus2CutPathDefs() {
   return [
     {
       label: 'a',
+      // This orientation matches the a,c,A order on the shared stem.
       vertices: [
         genus2CutWaypoint(base, h, h),
         genus2CutWaypoint(base, 0, h),
-        genus2CutWaypoint(base, 0, 0),
-        genus2CutWaypoint('G2_-1_1_0_PZ', n, n),
-        genus2CutWaypoint('G2_-1_1_0_PZ', 0, n),
-        genus2CutWaypoint('G2_-2_0_0_PZ', n, 0),
-        genus2CutWaypoint('G2_-2_0_0_PZ', n, n),
-        genus2CutWaypoint('G2_-1_-1_0_PZ', 0, 0),
-        genus2CutWaypoint('G2_-1_-1_0_PZ', n, 0),
         genus2CutWaypoint(base, 0, n),
+        genus2CutWaypoint('G2_-1_-1_0_PZ', n, 0),
+        genus2CutWaypoint('G2_-1_-1_0_PZ', 0, 0),
+        genus2CutWaypoint('G2_-2_0_0_PZ', n, n),
+        genus2CutWaypoint('G2_-2_0_0_PZ', n, 0),
+        genus2CutWaypoint('G2_-1_1_0_PZ', 0, n),
+        genus2CutWaypoint('G2_-1_1_0_PZ', n, n),
+        genus2CutWaypoint(base, 0, 0),
         genus2CutWaypoint(base, 0, h),
         genus2CutWaypoint(base, h, h),
       ],
@@ -2845,7 +2846,12 @@ function kleinStepWord(from, moveDir, state = from?.topo) {
 function advanceKleinTopologyState(state, from, moveDir) {
   const current = cloneTopologyState(state);
   const crossing = kleinStepCrossing(from, moveDir, current);
-  const nextYSign = crossing?.label === 'a'
+  // The cut is at u=1/2, while the parameter chart reverses v at u=0/1.
+  // Both change the local-to-cut frame. Missing the chart seam makes a small
+  // contractible rectangle there read bb instead of bB.
+  const seam = boundaryCrossingEdge(from, moveDir);
+  const flipsFrame = (crossing?.label === 'a') !== (seam === 'L' || seam === 'R');
+  const nextYSign = flipsFrame
     ? -current.frame.ySign
     : current.frame.ySign;
   return {
