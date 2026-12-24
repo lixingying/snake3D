@@ -74,16 +74,16 @@ body[data-page='game'] { overflow: hidden; user-select: none; -webkit-user-selec
 .paused .when-paused { display: inline; }
 .btn-row { position: fixed; z-index: 4; right: 24px; bottom: 42px; width: var(--chart-width); display: flex; justify-content: center; gap: 30px; }
 
-/* The chart: a lens in a brass ring. What it shows is drawn by the 3D canvas below. */
+/* The chart. What it shows is drawn by the 3D canvas below, and its frame by
+   world-chart.js. The flat chart has a plain ring of gold. */
 #map-panel { position: fixed; z-index: 3; right: 24px; top: calc(50% - 8px); transform: translateY(-50%); width: var(--chart-width); touch-action: none; cursor: pointer; }
 .map-title { position: absolute; left: 0; right: 0; bottom: calc(100% + 2px); text-align: center; font-size: .78rem; letter-spacing: .06em; color: var(--soft); text-shadow: 0 1px 8px #080c2c; }
 .lens { position: relative; width: 100%; aspect-ratio: 1; }
 #mapCanvas { display: block; width: 100%; height: 100%; touch-action: none; position: relative; }
-.lens::before { content: ''; position: absolute; inset: 1.5%; border-radius: 50%; filter: drop-shadow(0 14px 24px #04061a80);
-  background: radial-gradient(ellipse 30% 15% at 35% 17.5%, #ffffff2b, #ffffff12 55%, transparent), radial-gradient(closest-side, transparent 74%, #0a103066 89.5%, transparent 89.6%),
-    radial-gradient(closest-side, transparent 89.3%, #ffe0a6 89.8% 90.6%, #141c48 91.2%, #232e6b 95%, #111840 98.4%, #ffe0a6 98.9% 99.6%, transparent 100%); }
-.lens::after { content: ''; position: absolute; inset: 1.5%; border-radius: 50%; background: repeating-conic-gradient(from -.5deg, #ffe7bb 0 1deg, transparent 1deg 15deg);
-  -webkit-mask: radial-gradient(closest-side, transparent 93.4%, #000 93.8% 96.4%, transparent 96.8%); mask: radial-gradient(closest-side, transparent 93.4%, #000 93.8% 96.4%, transparent 96.8%); }
+.chart-frame { position: absolute; inset: -6%; width: 112%; height: 112%; pointer-events: none; }
+.flat .lens::before, .flat .lens::after { content: ''; position: absolute; inset: 4.5%; border-radius: 50%; box-shadow: 0 10px 24px #04061a80; pointer-events: none; }
+.flat .lens::after { background: conic-gradient(from -45deg, #fff0c2, #d9973c 12%, #8a5518 26%, #f0c070 44%, #fff0c2 52%, #c78a34 64%, #7d4a14 80%, #e7b25c 92%, #fff0c2);
+  -webkit-mask: radial-gradient(closest-side, transparent 95.4%, #000 95.9%); mask: radial-gradient(closest-side, transparent 95.4%, #000 95.9%); }
 .steer { position: absolute; bottom: 0; display: grid; place-items: center; width: 15%; aspect-ratio: 1; border-radius: 50%; background: var(--panel); border: 1px solid var(--edge); transition: background .1s, color .1s; pointer-events: none; }
 .steer.left { left: 0; } .steer.right { right: 0; }
 .steer svg { width: 58%; }

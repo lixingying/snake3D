@@ -58,7 +58,7 @@ The rules and the looks are kept apart. Movement settings are in `continuous-sna
 | `world-stage.js` | Sky, stars, moon, light, snow, bubbles, and sparks |
 | `clay-actors.js` | The snake and the foods |
 | `surface-portals.js` | Portals |
-| `world-chart.js`, `chart-view.js` | The camera above the snake, and the flat chart used without it |
+| `world-chart.js`, `chart-view.js` | The camera above the snake and the golden frame around its picture, and the flat chart used without them |
 | `surface-models.js` | Shapes of the surfaces, shared with the rules |
 | `world-gallery.js` | The worlds on the home page |
 | `style.css` | Interface of both pages |
@@ -66,6 +66,7 @@ The rules and the looks are kept apart. Movement settings are in `continuous-sna
 - Initial speed: `INITIAL_SPEED_MS` in `snake3d.html`. Smaller values are faster.
 - Opening view of a surface: `view` in `worlds.js` (attitude in degrees, distance, and the width to keep in sight on narrow screens).
 - Camera above the snake: `lens` in `worlds.js` (its height, and how far the ground reaches from the head to the rim).
+- Frame of the local chart, a golden snake biting its tail: `createChartFrame` in `world-chart.js`. The stones on it: `gem` in `worlds.js`.
 - Snake length, radius, and turning speed: `initialLength`, `segmentLength`, `radius`, `turnRate`. Start with 4 segments; each growth food adds one segment (0.15 length units).
 - Projective-plane portals: `PROJECTIVE_PORTALS` in `snake3d.html`. Start with one; every 5 seconds of play, a 40% chance to spawn another, up to two. Each lasts 60 seconds and remains active until the tail teleports.
 - Food weights: `FOOD_DEF` in `snake3d.html`. Food colors: `FOOD_TINT` in `clay-actors.js`.
@@ -152,7 +153,7 @@ Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏�
 | `world-stage.js` | 天空、星星、月亮、光照、雪花、气泡和火花 |
 | `clay-actors.js` | 蛇和食物 |
 | `surface-portals.js` | 传送门 |
-| `world-chart.js`、`chart-view.js` | 蛇头上方的镜头，以及没有它时使用的平面局部地图 |
+| `world-chart.js`、`chart-view.js` | 蛇头上方的镜头和画面外的金色边框，以及没有它们时使用的平面局部地图 |
 | `surface-models.js` | 各曲面的形状，规则也用它 |
 | `world-gallery.js` | 首页上的六个世界 |
 | `style.css` | 两个页面的界面 |
@@ -160,6 +161,7 @@ Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏�
 - 初始速度：`snake3d.html` 中的 `INITIAL_SPEED_MS`。数值越小，蛇越快。
 - 每个曲面的开场视角：`worlds.js` 中的 `view`（姿态角度、距离，以及窄屏上要保证看到的宽度）。
 - 蛇头上方的镜头：`worlds.js` 中的 `lens`（高度，以及从蛇头到画面边缘能看到多远的地面）。
+- 局部地图的边框是一条咬住自己尾巴的金蛇：`world-chart.js` 中的 `createChartFrame`。上面的宝石颜色：`worlds.js` 中的 `gem`。
 - 蛇的长度、粗细和转向速度：`initialLength`、`segmentLength`、`radius`、`turnRate`。初始 4 节，每个增长食物增加 1 节，每节长度为 0.15。
 - 射影平面传送点：`snake3d.html` 中的 `PROJECTIVE_PORTALS`。开局一个，游玩时每 5 秒有 40% 概率新增，同时最多两个；持续 60 秒，蛇身尚在传送时等蛇尾通过再消失。
 - 食物权重：`snake3d.html` 中的 `FOOD_DEF`。食物颜色：`clay-actors.js` 中的 `FOOD_TINT`。

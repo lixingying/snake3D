@@ -2385,7 +2385,9 @@ for (const item of scenery?.placed || []) {
   } else item.anchor = MAP_TYPE === 'sphere' ? { place: item.position.clone().normalize() }
     : MAP_TYPE === 'genus2' ? { place: item.position } : chartView.projector.place(point);
 }
-if (overhead) {
+if (!overhead) setProperty('map-panel', 'className', 'flat');
+else {
+  mapCanvas.before(createChartFrame({ THREE, renderer, mapType: MAP_TYPE }));
   const icons = createWorldIcons({ THREE, renderer, models: createFoodModels(THREE), types: Object.keys(FOOD_DEF) });
   for (const [id, type] of [['scoreIcon', 'grow'], ...Object.keys(FOOD_DEF).map(type => [type + 'Icon', type])]) {
     document.getElementById(id).style.backgroundImage = 'url(' + icons[type].toDataURL() + ')';
