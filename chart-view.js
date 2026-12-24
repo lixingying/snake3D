@@ -79,31 +79,25 @@ function createChartProjector({ THREE, navigation: nav, mapType, implicitSurface
   return { anchor, place, use, at, reach };
 }
 
-// The local chart: the world around the head laid flat, heading up. The ground
-// itself may be drawn behind this canvas (see world-chart.js); without it a
-// plain sheet is used.
+// The local chart: the world around the head laid flat, heading up. With the
+// landscape loaded, a camera shows this neighbourhood instead (see world-chart.js).
+// Then drawing is off, and the chart is only kept up to date.
 function createChartView({ THREE, canvas, parent, atlas, navigation: nav, mapType, implicitSurface, colors, frameAt = nav.frame, radius, unfold = false,
-  icons = null, landmarks = [], lines = () => [], drawGround = null, marker = !drawGround }) {
+  lines = () => [], drawing = true }) {
   const ctx = canvas.getContext('2d');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const flat = createChartProjector({ THREE, navigation: nav, mapType, implicitSurface });
-  const RIM = 64, reaches = new Float32Array(RIM + 1);
+  const RIM = 48;
   let line = null;
-  if (marker) {
+  if (drawing) {
     line = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xfff1bd, transparent: true, opacity: .95, depthWrite: false }));
     line.name = 'local-chart-boundary'; line.frustumCulled = false;
     parent.add(line);
   }
-  let chart = null, lastHead = null, snapshot = null, turn = 0;
+  let chart = null, lastHead = null, snapshot = null, reaches = null;
 
   function rebuild(head) {
-    const fresh = !chart;
-    chart = atlas.createChart(head, radius, { unfold }); flat.use(chart);
-    // Only the double torus needs a search for its rim, eight directions per step.
-    // They sweep back and forth on both sides, so neighbours are of nearly the same age.
-    const search = mapType === 'genus2' && !fresh, part = turn < 8 ? turn : 14 - turn;
-    for (let i = 0; i < RIM; i++) if (!search || Math.min(i, RIM - 1 - i) >> 2 === part) reaches[i] = flat.reach(i / RIM * Math.PI * 2);
-    reaches[RIM] = reaches[0]; turn = (turn + 1) % 14;
+    chart = atlas.createChart(head, radius, { unfold }); flat.use(chart); reaches = null;
     if (line) {
       const points = chart.outline(32).flatMap(q => { const f = q.position ? q : frameAt(q.point); return f.position.clone().addScaledVector(f.normal, .014).toArray(); });
       line.geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
@@ -119,42 +113,33 @@ function createChartView({ THREE, canvas, parent, atlas, navigation: nav, mapTyp
     if (canvas.width !== Math.round(cssSize * dpr)) canvas.width = canvas.height = Math.round(cssSize * dpr);
     const size = cssSize, view = size * .435, zoom = view / chart.radius, middle = size / 2;
     const screen = q => q && { x: middle + q.x * zoom, y: middle - q.y * zoom };
-    const spot = (anchor, side, front) => screen(flat.at(anchor, side, front));
-    const domainBoundary = Array.from(reaches, (r, i) => { const a = i / RIM * Math.PI * 2; return screen({ x: Math.cos(a) * r, y: Math.sin(a) * r }); });
-    const boundary = Array.from({ length: 65 }, (_, i) => ({ x: middle + Math.cos(i / 64 * Math.PI * 2) * view, y: middle + Math.sin(i / 64 * Math.PI * 2) * view }));
+    const spot = (anchor, side, front) => screen(flat.at(anchor, side, front)), onChart = q => q && Math.hypot(q.x - middle, q.y - middle) < view + 14;
+    const portals = [], foods = [], { snake } = state, turn = i => i / RIM * Math.PI * 2;
+    // Portals are seen from either side.
+    for (const portal of state.portals || []) {
+      const p = [portal, nav.oppositeSide(portal)].map(item => spot(flat.place(item))).find(Boolean);
+      if (p) portals.push({ portal, ...p });
+    }
+    for (const food of state.foods) { const p = spot(flat.anchor(food)); if (onChart(p)) foods.push({ food, ...p }); }
+    // The state of the chart, for drawing and for inspection. What takes a while
+    // is only worked out when asked for.
+    let body = null;
+    const edge = () => reaches ||= Array.from({ length: RIM + 1 }, (_, i) => flat.reach(turn(i % RIM)));
+    snapshot = { chart, centre: { x: 0, y: 0 }, up: { x: 0, y: 1 }, handedness: 1, portals, foods, size, zoom,
+      get boundary() { return Array.from({ length: RIM + 1 }, (_, i) => ({ x: middle + Math.cos(turn(i)) * view, y: middle + Math.sin(turn(i)) * view })); },
+      get domainBoundary() { return edge().map((r, i) => screen({ x: Math.cos(turn(i)) * r, y: Math.sin(turn(i)) * r })); },
+      get body() { return body ||= snake.map((point, i) => i ? spot(flat.place(point)) : { x: middle, y: middle }); } };
+    if (!drawing) return;
+
+    const { domainBoundary } = snapshot;
     const trace = points => { ctx.beginPath(); points.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); };
     const dot = (x, y, r, fill) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
-    const onChart = q => q && Math.hypot(q.x - middle, q.y - middle) < view + 14;
-    // Whatever stands on the ground is drawn whole, even at the edge of the world.
-    // Only the chart of the double torus can end before its places do.
-    const onGround = q => {
-      if (mapType !== 'genus2') return true;
-      const t = (Math.atan2(q.y, q.x) / (Math.PI * 2) + 1) % 1 * RIM, i = Math.floor(t), r = reaches[i] + (reaches[i + 1] - reaches[i]) * (t - i);
-      return r > chart.radius * .99 || Math.hypot(q.x, q.y) < r + .02;
-    };
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);
     ctx.save();
     ctx.beginPath(); ctx.arc(middle, middle, view, 0, Math.PI * 2); ctx.clip();
-    if (drawGround) drawGround({ chart, reaches, view });
-    else { dot(middle, middle, view, '#141c3c'); trace(domainBoundary); ctx.fillStyle = '#6fae7f'; ctx.fill(); }
-
-    /* ---------- Landmarks, standing up like the symbols of an old map ---------- */
-    if (icons) {
-      const standing = [];
-      for (const mark of landmarks) {
-        const q = flat.at(mark.anchor);
-        if (q && Math.hypot(q.x, q.y) < chart.radius * 1.08 && onGround(q) && icons[mark.type]) standing.push({ mark, ...screen(q) });
-      }
-      standing.sort((a, b) => a.y - b.y);
-      for (const { mark, x, y } of standing) {
-        const icon = icons[mark.type], tall = icon.world * mark.scale * zoom * .82;
-        ctx.globalAlpha = .96 - .72 * Math.max(0, Math.min(1, mark.press || 0));
-        ctx.drawImage(icon.canvas, x - tall * icon.x, y - tall * icon.y, tall, tall);
-      }
-      ctx.globalAlpha = 1;
-    }
+    dot(middle, middle, view, '#141c3c'); trace(domainBoundary); ctx.fillStyle = '#6fae7f'; ctx.fill();
 
     /* ---------- Cuts, while the hints are shown ---------- */
     ctx.save();
@@ -178,12 +163,8 @@ function createChartView({ THREE, canvas, parent, atlas, navigation: nav, mapTyp
       ctx.fillStyle = '#fff8e6'; ctx.font = 'italic 700 13px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, best.x, best.y - .5);
     }
 
-    /* ---------- Portals are seen from either side ---------- */
-    const portals = [];
-    for (const portal of state.portals || []) {
-      const p = [portal, nav.oppositeSide(portal)].map(item => spot(flat.place(item))).find(Boolean);
-      if (!p) continue;
-      portals.push({ portal, ...p });
+    /* ---------- Portals ---------- */
+    for (const { portal, ...p } of portals) {
       const r = portal.radius * zoom, spin = reducedMotion ? .6 : portal.age * 1.5, left = Math.max(0, 1 - portal.age / portal.lifetime), ending = portal.lifetime - portal.age < 4;
       const light = ending ? '#ffb36b' : '#8ff4ff';
       dot(p.x, p.y, r, '#150a3ce8');
@@ -238,18 +219,11 @@ function createChartView({ THREE, canvas, parent, atlas, navigation: nav, mapTyp
     ctx.restore();
 
     /* ---------- Food ---------- */
-    const foods = [];
-    for (const food of state.foods) {
-      const q = flat.at(flat.anchor(food)), p = screen(q);
-      if (!onChart(p)) continue;
-      foods.push({ food, ...p });
-      if (!onGround(q)) continue;
-      const r = state.radius * zoom, icon = icons?.[food.type];
-      dot(p.x, p.y, r * 1.9, colors[food.type] + '3d');
-      ctx.strokeStyle = colors[food.type]; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.9, 0, Math.PI * 2); ctx.stroke();
-      const tall = r * 4.1;
-      if (icon) ctx.drawImage(icon.canvas, p.x - tall / 2, p.y - tall / 2, tall, tall);
-      else dot(p.x, p.y, r, colors[food.type]);
+    for (const { food, x, y } of foods) {
+      const r = state.radius * zoom;
+      dot(x, y, r * 1.9, colors[food.type] + '3d');
+      ctx.strokeStyle = colors[food.type]; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(x, y, r * 1.9, 0, Math.PI * 2); ctx.stroke();
+      dot(x, y, r, colors[food.type]);
     }
 
     /* ---------- Head ---------- */
@@ -266,12 +240,6 @@ function createChartView({ THREE, canvas, parent, atlas, navigation: nav, mapTyp
       ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(side * 1.06 + .12, .78, .13 * blink, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore(); ctx.restore();
-
-    // What was drawn, for inspection. The body's points are only worked out when asked for.
-    const { snake } = state;
-    let body = null;
-    snapshot = { chart, centre: { x: 0, y: 0 }, up: { x: 0, y: 1 }, handedness: 1, boundary, domainBoundary, portals, foods, size, zoom,
-      get body() { return body ||= snake.map((point, i) => i ? spot(flat.place(point)) : { x: middle, y: middle }); } };
   }
   return { update, projector: flat, reset() { chart = null; lastHead = null; }, get chart() { return chart; }, get snapshot() { return snapshot; } };
 }

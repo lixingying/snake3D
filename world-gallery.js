@@ -70,8 +70,8 @@ function createStrollingSnake({ track, length, speed, radius = .052, segmentLeng
   return { state, stroll, frameAt: node => track.frame(node.s) };
 }
 
-// Every world in its own porthole. One renderer draws them in turns, and each
-// picture is copied to the 2D canvas that belongs to the card.
+// Six worlds afloat in the sky of the home page. One renderer draws them in
+// turns, and each picture is copied to the 2D canvas that belongs to the card.
 function createWorldGallery({ THREE, holders, emblem = null, onIcons = () => {} }) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Finished pictures are handed over to the page. Copying them, as older browsers must, takes far longer.
@@ -82,10 +82,12 @@ function createWorldGallery({ THREE, holders, emblem = null, onIcons = () => {} 
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.setClearColor(0x000000, 0);
   if (renderer.debug) renderer.debug.checkShaderErrors = false;
   const EYE = new THREE.Vector3(2.94, 2.352, 4.62).normalize(), UP = new THREE.Vector3(0, 1, 0), FOV = 50, shows = [];
+  // How much of its picture a world fills. Slender shapes may reach further than the full round one.
+  const REACH = { sphere: .68, torus: .74, genus2: .87, mobius: .83, projective: .80, klein: .81 };
   let opened = false;
 
-  // The distance and the shift that put a whole world in the middle of a round window.
-  function framing(geometry, turn, reach = .77) {
+  // The distance and the shift that put a whole world in the middle of its picture.
+  function framing(geometry, turn, reach) {
     const eye = new THREE.PerspectiveCamera(); eye.position.copy(EYE); eye.lookAt(0, 0, 0);
     const P = geometry.getAttribute('position'), toEye = eye.quaternion.clone().invert().multiply(turn), points = [];
     for (let i = 0; i < P.count; i += Math.ceil(P.count / 1200)) points.push(new THREE.Vector3().fromBufferAttribute(P, i).applyQuaternion(toEye));
@@ -125,7 +127,7 @@ function createWorldGallery({ THREE, holders, emblem = null, onIcons = () => {} 
   function buildWorld(show, mapType) {
     const { view } = WORLDS[mapType], scene = new THREE.Scene(), parent = new THREE.Group();
     parent.quaternion.setFromEuler(new THREE.Euler(...view.turn.map(THREE.MathUtils.degToRad), 'YXZ')); scene.add(parent);
-    const looks = { THREE, renderer, scene, parent, mapType, reducedMotion, shadowSize: 1024 };
+    const looks = { THREE, renderer, scene, parent, mapType, reducedMotion, shadowSize: 1024, backdrop: false };
     show.stage = createWorldStage(looks);
     const ground = createWorldSurface(looks), scenery = createWorldProps({ ...looks, geometry: ground.geometry, density: .8 });
     const track = createSnakeTrack({ THREE, mapType, towards: EYE.clone().applyQuaternion(parent.quaternion.clone().invert()) });
@@ -133,12 +135,13 @@ function createWorldGallery({ THREE, holders, emblem = null, onIcons = () => {} 
     const actors = createClayActors({ THREE, parent, getState: () => snake.state, frameAt: snake.frameAt, ground: !WORLDS[mapType].glass });
     // The world keeps still under its light, so its shadows are drawn once. The snake's own shade moves with it.
     actors.group.traverse(o => { o.castShadow = false; });
-    const camera = new THREE.PerspectiveCamera(FOV, 1, .1, 40), { distance, centre } = framing(ground.geometry, parent.quaternion), near = [];
+    const camera = new THREE.PerspectiveCamera(FOV, 1, .1, 40), { distance, centre } = framing(ground.geometry, parent.quaternion, REACH[mapType]), near = [];
+    camera.layers.enable(2); // The outline of a hidden snake, see world-chart.js.
     show.shadows = true; show.scene = scene; show.camera = camera;
     show.move = (now, dt) => {
       show.hover += ((show.focus ? 1 : 0) - show.hover) * Math.min(1, dt * 6);
       const swing = reducedMotion ? 0 : .30 * Math.sin(now * .22 + mapType.length * 1.7);
-      camera.position.copy(EYE).applyAxisAngle(UP, swing).multiplyScalar(distance * (1 - .11 * show.hover)).add(centre); camera.lookAt(centre);
+      camera.position.copy(EYE).applyAxisAngle(UP, swing).multiplyScalar(distance * (1 - .06 * show.hover)).add(centre); camera.lookAt(centre);
       if (!reducedMotion) snake.stroll(dt, 1 + 1.4 * show.hover);
       actors.update(now * 1000);
       near.length = 0; actors.spine.forEach((ring, i) => { if (i % 5 === 0) near.push({ position: ring.position, reach: .085 }); });
@@ -156,7 +159,7 @@ function createWorldGallery({ THREE, holders, emblem = null, onIcons = () => {} 
     const snake = createStrollingSnake({ track, length: track.length * .955, speed: .30, radius: .088, segmentLength: track.length / 13 });
     snake.state.appetite = .8; // For its own tail.
     const actors = createClayActors({ THREE, parent, getState: () => snake.state, frameAt: snake.frameAt, ground: false, slither: 0 });
-    const camera = new THREE.PerspectiveCamera(28, 1, .1, 10); camera.position.set(0, 2.18, 1.38); camera.lookAt(0, .05, .03);
+    const camera = new THREE.PerspectiveCamera(28, 1, .1, 10); camera.position.set(0, 2.18, 1.38); camera.lookAt(0, .05, .03); camera.layers.enable(2);
     show.scene = scene; show.camera = camera;
     show.move = (now, dt) => {
       if (!reducedMotion) snake.stroll(dt);

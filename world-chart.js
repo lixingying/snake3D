@@ -1,116 +1,91 @@
 /* Snake on Surfaces · Copyright 2026 Xingying Li · Apache-2.0 */
 'use strict';
 
-// The ground of the local chart, painted by the shader that paints the world.
-// Each pixel of the lens is mapped back to the surface, so coasts, tracks and
-// cracks appear exactly where the snake will meet them.
-function createWorldChart({ THREE, renderer, mapType, surface }) {
-  const { uniforms: shared } = surface, RIM = 64;
-  const uniforms = { ...shared, uReach: { value: new Float32Array(RIM + 1) }, uZoom: { value: 1 }, uPixel: { value: .01 }, uTurn: { value: 1 } };
+// The local chart, filmed: a second camera hangs above the snake's head, heading
+// up, and shows the same world as the big picture. It only leaves out what would
+// hide the head's own neighbourhood: the far side of a hole, the roof of a tube,
+// or another sheet that passes through this place without touching it.
+// Layer 1 is for this camera only, layer 2 for the big picture only.
+function createWorldChart({ THREE, renderer, scene, parent, mapType, stage, surface, projector, lens, reducedMotion = false }) {
+  const { reach, height } = WORLDS[mapType].lens, { uniforms } = surface, peep = { klein: -.12, projective: -Infinity }[mapType] ?? .06;
+  // The camera leans back a little, which shows trees and fruit from the side.
+  // RIM: the round picture within its square; HEADROOM: what is higher is cut off.
+  const TILT = .16, RIM = .87, HEADROOM = Math.max(.8, .47 * height);
+  const eye = new THREE.PerspectiveCamera(2 * THREE.MathUtils.RAD2DEG * Math.atan(reach / height / RIM), 1, height * Math.cos(TILT) - HEADROOM, 24);
+  eye.name = 'overhead-camera'; eye.layers.enable(1);
+  parent.add(eye);
 
-  // Chart coordinates to a place on the surface, and its own two parameters.
-  const round = scale => `
-    float d = length(q), a = d / ${scale};
-    vec3 s = normalize(uChartOrigin) * cos(a) + (d > 1e-6 ? (uChartRight * q.x + uChartAhead * q.y) / d * sin(a) : vec3(0.));`;
-  const across = 'float det = uChartU.x * uChartV.y - uChartU.y * uChartV.x; vec2 way = vec2(uChartV.y * q.x - uChartV.x * q.y, uChartU.x * q.y - uChartU.y * q.x) / det;';
-  const linear = `${across} uv = uChartParam + way;`;
-  const locate = {
-    sphere: `${round('1.2')} return s * 1.2;`,
-    projective: `${round('1.35')} return vec3(2. * s.x * s.z, .78 * (s.z * s.z - s.x * s.x), 2. * s.y * s.z) * 1.35;`,
-    torus: `${linear} vec2 a = uv * 6.2831853; float r = 1.2 + .5 * cos(a.y); return vec3(r * cos(a.x), r * sin(a.x), .5 * sin(a.y));`,
-    mobius: `${linear}
-      if (mod(floor(uv.x), 2.) > .5) uv.y = 1. - uv.y;
-      uv.x = fract(uv.x);
-      float a = uv.x * 6.2831853, t = (uv.y - .5) * .96, r = 1.22 + t * cos(a * .5);
-      return vec3(r * cos(a), t * sin(a * .5), r * sin(a));`,
-    klein: `${linear}
-      if (mod(floor(uv.x), 2.) > .5) uv.y = .5 - uv.y;
-      uv = fract(uv);
-      vec2 a = uv * 6.2831853; float tube = 2. - cos(a.x), x = 3. * cos(a.x) * (1. + sin(a.x)), z = -8. * sin(a.x);
-      if (a.x < 3.14159265) { x += tube * cos(a.x) * cos(a.y); z -= tube * sin(a.x) * cos(a.y); } else x -= tube * cos(a.y);
-      return vec3(x, -z * .78, -tube * sin(a.y)) * .185;`,
-  }[mapType];
+  // Everything outside the round picture is closed off with the nearest depth.
+  const mask = new THREE.Scene();
+  const shutter = new THREE.Mesh(new THREE.RingGeometry(RIM + .003, 1.5, 160, 1), new THREE.ShaderMaterial({ colorWrite: false, depthFunc: THREE.AlwaysDepth, side: THREE.DoubleSide,
+    vertexShader: 'void main() { gl_Position = vec4(position.xy, -1., 1.); }', fragmentShader: 'void main() { gl_FragColor = vec4(0.); }' }));
+  shutter.frustumCulled = false; mask.add(shutter);
 
-  // How far a point is from where the chart ends before the lens does: at the
-  // strip's edge, half a lap around a narrow tube, or the horizon of the double torus.
-  const margin = locate && mapType !== 'sphere' && mapType !== 'projective' ? `${across}
-      float side = ${mapType === 'mobius' ? 'min(uChartParam.y + way.y, 1. - uChartParam.y - way.y)' : '.49 - abs(way.y)'};
-      return min(side / length(uChartU), (.49 - abs(way.x)) / length(uChartV)) * abs(det);`
-    : mapType === 'genus2' ? `
-      float t = fract(atan(q.y, q.x) / 6.2831853 + 1.) * ${RIM}.; int i = min(int(t), ${RIM - 1});
-      float reach = mix(uReach[i], uReach[i + 1], t - float(i));
-      return reach * (1. + .03 * smoothstep(.985, 1., reach / uChartRadius)) - length(q);` : 'return 9.;';
+  const spot = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1), ahead = new THREE.Vector3(), right = new THREE.Vector3(), back = new THREE.Vector3(), top = new THREE.Vector3();
+  const basis = new THREE.Matrix4(), goal = new THREE.Quaternion(), way = new THREE.Vector3();
+  let radius = 1, age = null;
 
-  const head = `uniform float uTime, uZoom, uPixel, uChartRadius, uReach[${RIM + 1}];
-    uniform vec3 uMark, uChartOrigin, uChartUp, uChartRight, uChartAhead; uniform vec2 uChartU, uChartV, uChartParam;
-    ${worldGroundGLSL(THREE, mapType)}
-    float margin(vec2 q) { ${margin} }
-    vec4 paint(vec2 q, vec3 spot, vec3 up, vec2 uv, vec3 ex, vec3 ey) {
-      Ground g = wGround(spot, up, uv);
-      // Relief lit from the upper left, as maps are.
-      vec3 color = g.color * clamp(1. + 1.1 * dot(g.slope, ex - ey), .62, 1.38) + g.glow;
-      float edge = margin(q);
-      color *= mix(1., .62, smoothstep(.62, 1., length(q) / uChartRadius));
-      color = mix(color, vec3(.98, .90, .70), (1. - smoothstep(uPixel * 3., uPixel * 5., edge)) * .8);
-      return vec4(color, smoothstep(0., uPixel * 2.2, edge));
-    }`;
-  const finish = '\n#include <colorspace_fragment>\n';
-  const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1);
-  const flat = 'varying vec2 vAt; void main() { vAt = position.xy; gl_Position = vec4(position.xy, 0., 1.); }';
-  const layer = (geometry, options, order) => {
-    const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, uniforms, ...options }));
-    mesh.frustumCulled = false; mesh.renderOrder = order; scene.add(mesh);
-    return mesh;
-  };
-  const quad = new THREE.PlaneGeometry(2, 2);
-  // Where the chart ends early, the night outside shows through.
-  layer(quad, { name: 'chart-void', vertexShader: flat, fragmentShader: `varying vec2 vAt; ${head} void main() {
-    float d = length(vAt) / .87, star = wCell(ivec3(floor(vAt * 34.), 5));
-    vec3 c = mix(vec3(.018, .026, .085), vec3(.045, .050, .155), vAt.y * .5 + .5) + step(.985, star) * .5 * smoothstep(.35, .0, length(fract(vAt * 34.) - .5));
-    gl_FragColor = vec4(c, smoothstep(1. + uPixel / uChartRadius, 1. - uPixel / uChartRadius, d)); ${finish} }` }, 0);
-  if (locate) layer(quad, { name: 'chart-ground', vertexShader: flat, fragmentShader: `varying vec2 vAt; ${head}
-    vec3 locate(vec2 q, inout vec2 uv) { ${locate} }
-    void main() {
-      vec2 q = vAt / .87 * uChartRadius, uv = vec2(0.);
-      if (length(q) > uChartRadius) discard;
-      // Nearby places give the ground's directions without seams.
-      vec2 ignored = vec2(0.); float h = .004;
-      vec3 spot = locate(q, uv), ex = locate(q + vec2(h, 0.), ignored) - locate(q - vec2(h, 0.), ignored), ey = locate(q + vec2(0., h), ignored) - locate(q - vec2(0., h), ignored);
-      vec3 up = normalize(cross(ex, ey) + vec3(1e-9));
-      ${mapType === 'mobius' ? `spot += up * ${MOBIUS_HALF_THICKNESS};` : ''}
-      gl_FragColor = paint(q, spot, up, uv, normalize(ex + 1e-9), normalize(ey + 1e-9)); ${finish}
-    }` }, 1);
-  // The double torus has no such formula; its mesh is unrolled instead.
-  else layer(surface.geometry, { name: 'chart-ground', side: THREE.DoubleSide, depthTest: true, depthWrite: true,
-    vertexShader: `varying vec3 vSpot, vUp; varying vec2 vQ; uniform vec3 uChartOrigin, uChartUp, uChartRight, uChartAhead; uniform float uChartRadius;
-      void main() {
-        vec3 r = position - uChartOrigin; float c = clamp(dot(normal, uChartUp), -.96, 1.), turn = acos(c);
-        vSpot = position; vUp = normal;
-        vQ = vec2(dot(r, uChartRight), dot(r, uChartAhead)) * (turn < 1e-3 ? 1. : turn / sin(turn));
-        gl_Position = vec4(vQ / uChartRadius * .87, length(r) * .3, 1.);
-      }`,
-    fragmentShader: `varying vec3 vSpot, vUp; varying vec2 vQ; ${head} void main() {
-      vec3 up = normalize(vUp);
-      if (length(vQ) > uChartRadius || dot(up, uChartUp) < -.65 || distance(vSpot, uChartOrigin) > uChartRadius * 1.6) discard;
-      vec4 c = paint(vQ, vSpot, up, vec2(0.), normalize(dFdx(vSpot)), normalize(dFdy(vSpot)));
-      if (c.a < .02) discard;
-      gl_FragColor = c; ${finish} }` }, 1);
+  // head: where the snake's head is drawn, in the surface's own coordinates.
+  function follow(head, chart, dt) {
+    spot.copy(head.position); up.copy(head.normal).normalize();
+    ahead.copy(head.forward).addScaledVector(up, -head.forward.dot(up)).normalize(); right.crossVectors(ahead, up);
+    back.copy(up).multiplyScalar(Math.cos(TILT)).addScaledVector(ahead, -Math.sin(TILT));
+    goal.setFromRotationMatrix(basis.makeBasis(right, top.crossVectors(back, right), back));
+    // The camera trails a little behind turns and bends, but cuts over to the
+    // other side of a sheet, and descends when a round begins.
+    const cut = age === null || reducedMotion || eye.quaternion.angleTo(goal) > 1.2;
+    age = (age ?? 0) + dt;
+    eye.quaternion.slerp(goal, cut ? 1 : 1 - Math.exp(-dt * 22));
+    back.set(0, 0, 1).applyQuaternion(eye.quaternion);
+    eye.position.copy(spot).addScaledVector(up, .05).addScaledVector(back, height * (reducedMotion ? 1 : 1 + .7 * Math.exp(-age * 2.8)));
+    eye.updateMatrix();
 
-  const whole = new THREE.Vector4();
-  // rect: the lens in CSS pixels, from the top left of the canvas.
-  function draw({ reaches, rect, height }) {
-    uniforms.uReach.value.set(reaches); uniforms.uPixel.value = shared.uChartRadius.value / (rect.size * .435) * .5;
-    const auto = renderer.autoClear, y = height - rect.top - rect.size;
-    renderer.autoClear = false; renderer.getViewport(whole);
-    renderer.setViewport(rect.left, y, rect.size, rect.size); renderer.setScissor(rect.left, y, rect.size, rect.size); renderer.setScissorTest(true);
-    renderer.clearDepth(); renderer.render(scene, camera);
+    radius = chart.radius; surface.setChart(chart);
+    uniforms.uHead.value.copy(spot); uniforms.uHeadUp.value.copy(up); uniforms.uEyeAt.value.copy(eye.position);
+    uniforms.uEye.value.makeScale(1 / RIM, 1 / RIM, 1).multiply(eye.projectionMatrix).multiply(basis.copy(eye.matrix).invert());
+  }
+
+  // Whether something standing on the surface belongs in the picture. anchor: its
+  // place for the projector. The ground's shader follows the same rule (see wView).
+  function shows(anchor, position, normal) {
+    if (way.subVectors(eye.position, position).dot(back) < eye.near + .08) return false; // It would be cut open.
+    const q = projector.at(anchor), rise = way.copy(position).sub(spot).dot(up);
+    if (rise > -.25) {
+      const { x, y } = seen(position), limit = 1.3 + .6 * THREE.MathUtils.smoothstep(Math.hypot(x, y), .55, .95);
+      if (!q || Math.hypot(q.x, q.y) > radius * limit) return false;
+    }
+    // Trees on the far slope of solid ground may still peep over the horizon, and
+    // through glass the far wall is seen too.
+    return rise < peep || way.subVectors(eye.position, position).normalize().dot(normal) > -.1;
+  }
+
+  const faces = (position, normal) => way.subVectors(eye.position, position).normalize().dot(normal) > .25;
+  // Where a place appears in the round picture: its rim is the unit circle.
+  const seen = position => way.copy(position).applyMatrix4(uniforms.uEye.value);
+
+  const whole = new THREE.Vector4(), place = { spot: new THREE.Vector3(), up: new THREE.Vector3(), reach, height, grain: 1, part: new THREE.Vector4() };
+  // The square around the round picture in CSS pixels, from the top left of the
+  // canvas. scale: pixels per unit at distance 1 in the big picture.
+  function draw(square, scale) {
+    renderer.getViewport(whole);
+    // On whole pixels, because three.js rounds the frame up or down as it goes.
+    const auto = renderer.autoClear, ratio = renderer.getPixelRatio(), snap = x => (Math.round(x * ratio) + .01) / ratio;
+    const left = snap(square.left), y = snap(whole.w - square.top - square.size), size = snap(square.size);
+    parent.updateWorldMatrix(true, false);
+    place.spot.copy(spot).applyMatrix4(parent.matrixWorld); place.up.copy(up).transformDirection(parent.matrixWorld);
+    place.grain = size * RIM * height / (2 * reach) / scale; place.part.set(left / whole.z, y / whole.w, size / whole.z, size / whole.w);
+    renderer.autoClear = false;
+    renderer.setViewport(left, y, size, size); renderer.setScissor(left, y, size, size); renderer.setScissorTest(true);
+    renderer.clear(false, true, true); renderer.render(mask, eye);
+    lens.value = 1; stage.look(place);
+    renderer.render(scene, eye);
+    lens.value = 0; stage.look();
     renderer.setScissorTest(false); renderer.setViewport(whole); renderer.autoClear = auto;
   }
-  return { draw, scene };
+  return { eye, follow, shows, faces, seen, draw, reset() { age = null; } };
 }
 
-// Pictures of the models for the chart and the page: { canvas, world, x, y },
-// where world is the picture's width on the surface and (x, y) the model's foot.
+// Pictures of the models for the page.
 function createWorldIcons({ THREE, renderer, models, types, size = 256 }) {
   const target = new THREE.WebGLRenderTarget(size, size, { colorSpace: THREE.SRGBColorSpace });
   const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -4, 4), icons = {};
@@ -119,8 +94,7 @@ function createWorldIcons({ THREE, renderer, models, types, size = 256 }) {
   key.position.set(-2, 4, 3); scene.add(new THREE.HemisphereLight(0xffffff, 0x9a8fc0, 2.1), key, mesh);
   camera.position.set(.62, 1.05, 1).normalize(); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
   const pixels = new Uint8Array(size * size * 4), clear = renderer.getClearColor(new THREE.Color()).clone(), alpha = renderer.getClearAlpha();
-  const flipped = document.createElement('canvas'), painter = flipped.getContext('2d'), image = painter.createImageData(size, size), corner = new THREE.Vector3();
-  flipped.width = flipped.height = size;
+  const image = new ImageData(size, size), corner = new THREE.Vector3();
   renderer.setClearColor(0x000000, 0);
   for (const type of types) {
     const geometry = models[type].make ? models[type].make().build() : models[type]().build(), points = geometry.getAttribute('position');
@@ -135,12 +109,13 @@ function createWorldIcons({ THREE, renderer, models, types, size = 256 }) {
     renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, camera);
     renderer.readRenderTargetPixels(target, 0, 0, size, size, pixels);
     for (let row = 0; row < size; row++) image.data.set(pixels.subarray((size - 1 - row) * size * 4, (size - row) * size * 4), row * size * 4);
-    painter.putImageData(image, 0, 0);
-    const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
-    canvas.width = canvas.height = size / 2;
+    // Each picture needs a canvas of its own to come from: Safari looks at it only later.
+    const flipped = document.createElement('canvas'), canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+    flipped.width = flipped.height = size; canvas.width = canvas.height = size / 2;
+    flipped.getContext('2d').putImageData(image, 0, 0);
     ctx.imageSmoothingQuality = 'high'; ctx.shadowColor = 'rgba(8, 10, 30, .55)'; ctx.shadowBlur = size * .016; ctx.shadowOffsetY = size * .008;
     ctx.drawImage(flipped, 0, 0, size / 2, size / 2);
-    icons[type] = { canvas, world, x: .5 - cx / world, y: .5 + cy / world };
+    icons[type] = canvas;
     geometry.dispose();
   }
   renderer.setRenderTarget(null); renderer.setClearColor(clear, alpha);

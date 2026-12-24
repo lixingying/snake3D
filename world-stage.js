@@ -2,9 +2,14 @@
 'use strict';
 
 // Sky, light, air and particles around a world. Nothing here knows the rules.
-function createWorldStage({ THREE, renderer, scene, mapType, parent, reducedMotion = false, shadowSize = 2048 }) {
+// Without a backdrop the world floats on whatever the page shows behind it.
+function createWorldStage({ THREE, renderer, scene, mapType, parent, reducedMotion = false, shadowSize = 2048, backdrop = true }) {
   const world = WORLDS[mapType], color = hex => new THREE.Color(hex);
   const time = { value: 0 }, pixel = { value: 1 };
+  // Light that is added to a picture. On a see-through canvas it has to cover as
+  // much as it shines, or Safari shows false colours. So its alpha is its brightness.
+  const glow = { transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, premultipliedAlpha: true };
+  const cover = 'gl_FragColor.a = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));';
 
   /* ---------- Light ---------- */
   const { light } = world;
@@ -18,6 +23,9 @@ function createWorldStage({ THREE, renderer, scene, mapType, parent, reducedMoti
   const rim = new THREE.DirectionalLight(light.rim, light.rimPower);
   rim.position.set(4.5, .6, -4.2);
   scene.add(hemisphere, key, rim);
+  // Haze that only the overhead camera needs: it sets near ground apart from far.
+  const haze = new THREE.Fog(color(world.sky.middle), 60, 90);
+  if (backdrop) scene.fog = haze;
 
   /* ---------- Reflections: a small painted room, blurred by three.js ---------- */
   if (THREE.PMREMGenerator) {
@@ -71,9 +79,9 @@ function createWorldStage({ THREE, renderer, scene, mapType, parent, reducedMoti
   const easel = new THREE.Scene(), flatCamera = new THREE.Camera();
   easel.add(Object.assign(new THREE.Mesh(screen, painter), { frustumCulled: false }));
   const sky = new THREE.Mesh(screen, new THREE.ShaderMaterial({
-    depthTest: false, depthWrite: false, toneMapped: false, vertexShader: flat, uniforms: { uSky: { value: canvas.texture } },
-    fragmentShader: `varying vec2 vUv; uniform sampler2D uSky; void main() {
-      gl_FragColor = vec4(texture2D(uSky, vUv).rgb, 1.);
+    depthWrite: false, toneMapped: false, vertexShader: flat, uniforms: { uSky: { value: canvas.texture }, uPart: { value: new THREE.Vector4(0, 0, 1, 1) } },
+    fragmentShader: `varying vec2 vUv; uniform sampler2D uSky; uniform vec4 uPart; void main() {
+      gl_FragColor = vec4(texture2D(uSky, uPart.xy + vUv * uPart.zw).rgb, 1.);
       #include <colorspace_fragment>
       // A little grain removes the bands a smooth gradient would show.
       gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 170.; }`,
@@ -86,6 +94,7 @@ function createWorldStage({ THREE, renderer, scene, mapType, parent, reducedMoti
   const random = () => ((seed = Math.imul(seed ^ seed >>> 15, 0x2c1b3c6d) + 0x6d2b79f5 | 0) >>> 0) / 4294967296;
   const heavens = new THREE.Group();
   scene.add(heavens);
+  sky.visible = heavens.visible = backdrop;
   function points(count, fill, material) {
     const place = new Float32Array(count * 3), look = new Float32Array(count * 4);
     for (let i = 0; i < count; i++) fill(place, look, i);
@@ -101,8 +110,7 @@ function createWorldStage({ THREE, renderer, scene, mapType, parent, reducedMoti
     place.set([12 * r * Math.cos(a), 12 * y, 12 * r * Math.sin(a)], i * 3);
     look.set([.7 + 2.6 * random() ** 7, random() * 6.28, random(), .5 + random() * 1.6], i * 4);
   }, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, depthTest: false, toneMapped: false, blending: THREE.AdditiveBlending,
-    uniforms: { uTime: time, uPixel: pixel, uTint: { value: color(world.sky.glow) } },
+    ...glow, uniforms: { uTime: time, uPixel: pixel, uTint: { value: color(world.sky.glow) } },
     vertexShader: `attribute vec4 look; uniform float uTime, uPixel; varying float vShine, vSize; varying float vTint;
       void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
         vShine = (.72 + .28 * sin(uTime * look.w + look.y)) * smoothstep(-.75, .35, gl_Position.y / gl_Position.w);
@@ -112,6 +120,7 @@ function createWorldStage({ THREE, renderer, scene, mapType, parent, reducedMoti
         float dot_ = exp(-d * d * 70.), cross_ = (exp(-abs(p.x) * 60.) * exp(-p.y * p.y * 26.) + exp(-abs(p.y) * 60.) * exp(-p.x * p.x * 26.)) * smoothstep(1.7, 3., vSize);
         gl_FragColor = vec4(mix(vec3(1.), uTint, vTint) * (dot_ + cross_ * .55) * vShine, 1.);
         #include <colorspace_fragment>
+        ${cover}
       }`,
   }));
   stars.renderOrder = -90; stars.name = 'stars';
@@ -133,7 +142,7 @@ function createWorldStage({ THREE, renderer, scene, mapType, parent, reducedMoti
       #include <colorspace_fragment>
     }`,
   }));
-  moon.frustumCulled = false; moon.visible = false; moon.renderOrder = -80; moon.name = 'moon';
+  moon.frustumCulled = false; moon.visible = false; moon.renderOrder = -80; moon.name = 'moon'; moon.layers.set(2);
   heavens.add(moon);
   // x and y: from -1 to 1 across the page; size: the same units for its radius.
   function hangMoon(camera, x, y, size) {
@@ -156,16 +165,16 @@ function createWorldStage({ THREE, renderer, scene, mapType, parent, reducedMoti
     place.set([d * r * Math.cos(a), d * y, d * r * Math.sin(a)], i * 3);
     look.set([.5 + random() * .8, random(), 0, 0], i * 4);
   }, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
-    uniforms: { uTime: time, uPixel: pixel, uTint: { value: color(DUST.tint) } },
+    ...glow, uniforms: { uTime: time, uPixel: pixel, uTint: { value: color(DUST.tint) } },
     vertexShader: `attribute vec4 look; uniform float uTime, uPixel; varying float vAlpha;
       void main() { float t = uTime, s = look.y; vec3 p = position; ${DUST.path}
         vec4 m = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * m;
-        vAlpha = clamp(${DUST.alpha}, 0., 1.); gl_PointSize = ${DUST.size.toFixed(1)} * look.x * uPixel * 4. / -m.z; }`,
+        vAlpha = clamp(${DUST.alpha}, 0., 1.)${backdrop ? '' : ' * smoothstep(.98, .72, length(gl_Position.xy) / gl_Position.w)'}; gl_PointSize = ${DUST.size.toFixed(1)} * look.x * uPixel * 4. / -m.z; }`,
     fragmentShader: `varying float vAlpha; uniform vec3 uTint; void main() { float d = length(gl_PointCoord - .5) * 2.;
         float a = ${world.dust === 'bubbles' ? 'smoothstep(1., .86, d) * (.12 + .88 * smoothstep(.55, .9, d)) + .8 * smoothstep(.22, .0, length(gl_PointCoord - vec2(.34)))' : 'exp(-d * d * 4.5) * smoothstep(1., .7, d)'};
         gl_FragColor = vec4(uTint * a * vAlpha * .8, 1.);
         #include <colorspace_fragment>
+        ${cover}
       }`,
   }));
   dust.renderOrder = 9; dust.name = 'dust';
@@ -206,8 +215,32 @@ function createWorldStage({ THREE, renderer, scene, mapType, parent, reducedMoti
     burstGeometry.setDrawRange(0, live.length); burstPlace.needsUpdate = burstLook.needsUpdate = true;
   }
 
+  /* ---------- Light and air for one of the two cameras ---------- */
+  const sun = key.position.clone(), way = new THREE.Vector3(), box = key.shadow.camera;
+  let ratioNow = 1;
+  // Without a place, the whole world as the big picture shows it. Else the
+  // neighbourhood of a place: { spot, up, reach, height, grain, part }, seen from
+  // above in one part of the page. There the sun never sets, but keeps its bearing
+  // and stands well above the horizon.
+  function look(place = null) {
+    if (place) {
+      way.copy(sun).normalize();
+      const rise = way.dot(place.up);
+      if (rise < .66) way.addScaledVector(place.up, -rise).normalize().multiplyScalar(.75).addScaledVector(place.up, .66);
+      key.position.copy(place.spot).addScaledVector(way, 4); key.target.position.copy(place.spot); hemisphere.position.copy(place.up);
+    } else { key.position.copy(sun); key.target.position.set(0, 0, 0); hemisphere.position.set(0, 1, 0); }
+    key.target.updateMatrixWorld();
+    const half = place ? place.reach * 1.5 : 2.1;
+    Object.assign(box, { left: -half, right: half, top: half, bottom: -half, near: place ? 3.35 : 2, far: place ? 6 : 13 }); box.updateProjectionMatrix();
+    key.shadow.radius = place ? 5 : 3.2;
+    haze.near = place ? place.height + .35 : 60; haze.far = place ? place.height + 2.6 : 90;
+    pixel.value = ratioNow * (place ? place.grain : 1);
+    if (place) sky.material.uniforms.uPart.value.copy(place.part); else sky.material.uniforms.uPart.value.set(0, 0, 1, 1);
+  }
+
   function resize(width, height, ratio, centre = [.5, .5]) {
-    pixel.value = ratio;
+    pixel.value = ratioNow = ratio;
+    if (!backdrop) return;
     canvas.setSize(Math.max(16, Math.round(width * .6)), Math.max(16, Math.round(height * .6)));
     painter.uniforms.uAspect.value = width / height; painter.uniforms.uCentre.value.set(...centre);
     const mapping = renderer.toneMapping;
@@ -222,7 +255,7 @@ function createWorldStage({ THREE, renderer, scene, mapType, parent, reducedMoti
     time.value = reducedMotion ? 0 : now;
     if (live.length || burstGeometry.drawRange.count) moveSparks(dt);
   }
-  return { update, resize, turn, burst, hangMoon, key, sky, heavens, dust };
+  return { update, resize, turn, burst, hangMoon, look, key, sky, heavens, dust };
 }
 
 if (typeof module !== 'undefined') module.exports = { createWorldStage };

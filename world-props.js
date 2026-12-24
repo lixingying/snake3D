@@ -274,7 +274,7 @@ function createPropModels(THREE) {
 /* ==========================================================================
    Planting, wind, and making way for the snake.
    ========================================================================== */
-function createWorldProps({ THREE, parent, mapType, geometry, density = 1, reducedMotion = false }) {
+function createWorldProps({ THREE, parent, mapType, geometry, density = 1, reducedMotion = false, lens = { value: 0 } }) {
   const models = createPropModels(THREE), world = WORLDS[mapType], group = new THREE.Group();
   group.name = 'world-props';
   parent.add(group);
@@ -331,7 +331,7 @@ function createWorldProps({ THREE, parent, mapType, geometry, density = 1, reduc
       const scale = model.vary[0] + (model.vary[1] - model.vary[0]) * random(), room = model.room * scale;
       if (placed.some(q => q.normal.dot(spot.normal) > 0 && q.position.distanceTo(spot.position) < (q.room + room) * (model.solo && q.solo ? 6 : 1.05))) continue;
       if (!hasHeadroom(spot, model.tall * scale, room)) continue;
-      placed.push({ type, ...spot, scale, room, tall: model.tall * scale, solo: model.solo || 0, yaw: random() * Math.PI * 2, tint: model.dye ? pick(model.dye) : '#ffffff', press: 0, speed: 0, goal: 0, wait: random() });
+      placed.push({ type, ...spot, scale, room, tall: model.tall * scale, solo: model.solo || 0, yaw: random() * Math.PI * 2, tint: model.dye ? pick(model.dye) : '#ffffff', press: 0, speed: 0, goal: 0, wait: random(), shown: 1 });
       made++;
     }
   }
@@ -340,8 +340,8 @@ function createWorldProps({ THREE, parent, mapType, geometry, density = 1, reduc
   const time = { value: 0 }, air = { value: new THREE.Color(world.air.color).multiplyScalar(world.air.power * .5) };
   const material = new THREE.MeshStandardMaterial({ name: 'props', color: 0xffffff, vertexColors: true, roughness: .78, metalness: 0 });
   material.onBeforeCompile = shader => {
-    shader.uniforms.uTime = time; shader.uniforms.uAir = air;
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 trait; varying float vGlow; uniform float uTime;')
+    Object.assign(shader.uniforms, { uTime: time, uAir: air, uLens: lens });
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 trait; attribute float shown; varying float vGlow; uniform float uTime, uLens;')
       .replace('#include <color_vertex>', `vGlow = trait.x; vColor = color;
         #ifdef USE_INSTANCING_COLOR
           vColor *= mix(vec3(1.), instanceColor, trait.z);
@@ -350,14 +350,15 @@ function createWorldProps({ THREE, parent, mapType, geometry, density = 1, reduc
         #ifdef USE_INSTANCING
           float phase = dot(instanceMatrix[3].xyz, vec3(3.1, 4.7, 2.3));
           transformed.xz += trait.y * vec2(sin(uTime * 1.5 + phase * 2.) + .4 * sin(uTime * 3.7 + phase * 5. + position.y * 20.), cos(uTime * 1.2 + phase * 2.6)) * .085;
+          transformed *= 1. - uLens * (1. - shown);
         #endif`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow; uniform vec3 uAir;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor * vGlow;')
       .replace('#include <opaque_fragment>', `outgoingLight += uAir * pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.);\n#include <opaque_fragment>`);
   };
-  const beam = new THREE.ShaderMaterial({ name: 'beam', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false,
+  const beam = new THREE.ShaderMaterial({ name: 'beam', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, premultipliedAlpha: true, toneMapped: false,
     vertexShader: 'varying float vFar; void main() { vFar = length(position) / .42; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: 'varying float vFar; void main() { gl_FragColor = vec4(vec3(1., .82, .45) * .20 * pow(max(0., 1. - vFar), 1.6), 1.); }' });
+    fragmentShader: 'varying float vFar; void main() { gl_FragColor = vec4(1., .82, .45, 1.) * .20 * pow(max(0., 1. - vFar), 1.6); }' });
 
   const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), yaw = new THREE.Quaternion(), size = new THREE.Vector3(), spin = new THREE.Quaternion();
   const UP = new THREE.Vector3(0, 1, 0), axis = new THREE.Vector3(), tint = new THREE.Color(), seat = new THREE.Vector3();
@@ -366,6 +367,7 @@ function createWorldProps({ THREE, parent, mapType, geometry, density = 1, reduc
     const items = placed.filter(q => q.type === type), mesh = new THREE.InstancedMesh(models[type].make().build(), material, items.length);
     mesh.name = 'prop-' + type; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
     items.forEach((item, i) => { item.mesh = mesh; item.index = i; mesh.setColorAt(i, tint.set(item.tint)); });
+    mesh.geometry.setAttribute('shown', new THREE.InstancedBufferAttribute(new Float32Array(items.length).fill(1), 1));
     batches.set(type, mesh); group.add(mesh);
     const { part } = models[type];
     if (part) for (const item of items) {
@@ -390,10 +392,16 @@ function createWorldProps({ THREE, parent, mapType, geometry, density = 1, reduc
 
   const lifted = new THREE.Vector3(), touched = new Set();
   // near: [{ position, reach }] in the world's own coordinates, on their own side.
-  function update({ time: now, dt, near = [] }) {
+  // inView: whether the overhead camera should show something standing there.
+  function update({ time: now, dt, near = [], inView = null }) {
     time.value = reducedMotion ? 0 : now;
     touched.clear();
     for (const item of placed) {
+      const shown = !inView || inView(item) ? 1 : 0;
+      if (shown !== item.shown) {
+        const flags = item.mesh.geometry.getAttribute('shown');
+        flags.setX(item.index, item.shown = shown); flags.needsUpdate = true;
+      }
       lifted.copy(item.position).addScaledVector(item.normal, .045);
       let goal = 0;
       for (const o of near) {
@@ -412,6 +420,7 @@ function createWorldProps({ THREE, parent, mapType, geometry, density = 1, reduc
     }
     for (const mesh of touched) mesh.instanceMatrix.needsUpdate = true;
     for (const { moving, part, item } of parts) {
+      moving.layers.set(item.shown ? 0 : 2);
       moving.matrix.copy(pose(item, now)).multiply(matrix.compose(seat.set(...part.at), spin.setFromAxisAngle(axis.set(...part.spin), reducedMotion ? .4 : now * part.speed), size.set(1, 1, 1)));
     }
   }

@@ -216,14 +216,16 @@ function createFoodModels(THREE) {
    The snake and what it eats. Presentation only: this reads the game's state
    and never advances or changes it.
    ========================================================================== */
-function createClayActors({ THREE, parent, getState, frameAt, burst = () => {}, ground = true, slither = 1 }) {
+// inView tells whether the overhead camera should show what is at a place, and
+// lens is 1 while it takes its picture (see world-chart.js).
+function createClayActors({ THREE, parent, getState, frameAt, burst = () => {}, ground = true, slither = 1, lens = { value: 0 }, inView = () => true }) {
   const group = new THREE.Group();
   group.name = 'clay-actors';
   parent.add(group);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const { sculpt, ball, stalk } = createSculptor(THREE);
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
-  const shared = { uTime: { value: 0 }, uWin: { value: 0 }, uLength: { value: 4 }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) } };
+  const shared = { uTime: { value: 0 }, uWin: { value: 0 }, uLength: { value: 4 }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uLens: lens };
 
   /* ---------- Materials ---------- */
   // Whatever is drawn here marks the stencil, so the outline of a hidden snake
@@ -243,8 +245,8 @@ function createClayActors({ THREE, parent, getState, frameAt, burst = () => {}, 
   };
   const skin = new THREE.MeshStandardMaterial({ name: 'snake-skin', color: 0xffffff, roughness: .40, ...seen });
   skin.onBeforeCompile = shader => {
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 skin; varying vec3 vSkin;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkin = skin;');
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 skin; varying vec3 vSkin; uniform float uLens;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkin = skin; transformed -= objectNormal * uLens * (1. - skin.z);');
     // One saddle per segment, so the length can be counted on the snake's back.
     glowing(shader, `
       float along = abs(fract(vSkin.x) - .5), across = abs(vSkin.y);
@@ -352,7 +354,7 @@ function createClayActors({ THREE, parent, getState, frameAt, burst = () => {}, 
     mesh.castShadow = mesh.receiveShadow = shadow; mesh.renderOrder = 1; mesh.frustumCulled = false; owner.add(mesh);
     return mesh;
   }
-  const hidden = (geometry, owner) => { const mesh = part(geometry, xray, owner, false); mesh.renderOrder = 5; return mesh; };
+  const hidden = (geometry, owner) => { const mesh = part(geometry, xray, owner, false); mesh.renderOrder = 5; mesh.layers.set(2); return mesh; };
   const skullGeometry = skullModel.build(), jawGeometry = jawModel.build();
   part(skullGeometry, headMaterial); hidden(skullGeometry, face);
   const jaw = new THREE.Group(); jaw.position.set(0, -.10, 0); face.add(jaw);
@@ -370,8 +372,8 @@ function createClayActors({ THREE, parent, getState, frameAt, burst = () => {}, 
   const body = part(new THREE.BufferGeometry(), skin, group), bodyHidden = hidden(body.geometry, group);
   body.name = 'snake-body'; bodyHidden.name = 'snake-body-hidden';
   const shade = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ name: 'snake-shade', transparent: true, depthWrite: false,
-    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -10,
-    vertexShader: 'attribute float shade; varying float vShade; void main() { vShade = shade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -10, uniforms: { uLens: lens },
+    vertexShader: 'attribute vec2 shade; uniform float uLens; varying float vShade; void main() { vShade = shade.x * mix(1., shade.y, uLens); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: 'varying float vShade; void main() { gl_FragColor = vec4(.02, .03, .10, .42 * vShade * vShade); }' }));
   shade.name = 'snake-shade'; shade.frustumCulled = false; shade.renderOrder = 2; shade.visible = ground; group.add(shade);
   let capacity = 0;
@@ -386,7 +388,7 @@ function createClayActors({ THREE, parent, getState, frameAt, burst = () => {}, 
     if (count <= capacity) return;
     capacity = Math.max(128, 2 ** Math.ceil(Math.log2(count)));
     strip(body.geometry, SIDES + 1, [['position', 3], ['normal', 3], ['skin', 3]]);
-    strip(shade.geometry, SHADE.length, [['position', 3], ['shade', 1]]);
+    strip(shade.geometry, SHADE.length, [['position', 3], ['shade', 2]]);
   }
 
   // Trail points never change once recorded, so each needs its pose only once.
@@ -420,12 +422,12 @@ function createClayActors({ THREE, parent, getState, frameAt, burst = () => {}, 
     for (const point of trail) {
       while (next < crossings.length && crossings[next].s < point.s) {
         // The skin closes to a point on either side of a portal.
-        for (const end of [crossings[next].from, crossings[next].to]) rings.push({ s: crossings[next].s, pose: poseOf(end), r: 0 });
+        for (const end of [crossings[next].from, crossings[next].to]) rings.push({ s: crossings[next].s, point: end, pose: poseOf(end), r: 0 });
         next++; slot = null;
       }
       const here = Math.floor(point.s / RING);
       if (here === slot && point !== state.head) continue;
-      slot = here; rings.push({ s: point.s, pose: poseOf(point), r: null });
+      slot = here; rings.push({ s: point.s, point, pose: poseOf(point), r: null });
     }
     ensureCapacity(rings.length);
     const taper = Math.min(.36, total * .55);
@@ -438,25 +440,35 @@ function createClayActors({ THREE, parent, getState, frameAt, burst = () => {}, 
       const slim = radius * (1 - (1 - Math.min(1, x / taper)) ** 1.75) ** .92 * (.84 + .16 * smooth(d / .16));
       ring.r = slim * (1 + swell * smooth(x / .12)) * passageScale(passages, ring.s);
     }
+    // Where it goes out of the overhead picture, the body closes to a point too.
+    for (const ring of rings) ring.shown = inView(ring.point, ring.pose) ? 1 : 0;
+    for (const list of [rings, rings.slice().reverse()]) {
+      let gone = null;
+      for (const ring of list) {
+        gone = ring.r === 0 ? null : ring.shown ? gone : ring.s;
+        if (gone !== null) ring.shown *= smooth(Math.abs(ring.s - gone) / .16);
+      }
+    }
     const P = body.geometry.getAttribute('position'), N = body.geometry.getAttribute('normal'), S = body.geometry.getAttribute('skin');
     const Q = shade.geometry.getAttribute('position'), H = shade.geometry.getAttribute('shade');
     lastSpine = [];
     rings.forEach((ring, i) => {
-      const { position, up, ahead, right } = ring.pose, { r, s } = ring, d = front - s, x = s - tail;
+      const { position, up, ahead, right } = ring.pose, { r, s, shown } = ring, d = front - s, x = s - tail;
       // The body follows its own track, as a real snake does; the head stays exact.
       const sway = reducedMotion ? 0 : slither * radius * .20 * smooth((d - .10) / .45) * smooth(x / .30) * Math.sin(s * 13.5) * (r / radius);
-      const before = rings[Math.max(0, i - 1)], after = rings[Math.min(rings.length - 1, i + 1)], slope = clamp((after.r - before.r) / Math.max(1e-4, after.s - before.s), -2.5, 2.5);
+      const before = rings[Math.max(0, i - 1)], after = rings[Math.min(rings.length - 1, i + 1)], size = Math.max(r, 1e-4), slope = clamp((after.r - before.r) / Math.max(1e-4, after.s - before.s), -2.5, 2.5);
       centre.copy(position).addScaledVector(up, r * DEPTH).addScaledVector(right, sway);
       for (let j = 0; j <= SIDES; j++) {
         const k = i * (SIDES + 1) + j, { x: a, y: b, angle } = wheel[j];
         P.setXYZ(k, centre.x + (right.x * a + up.x * b) * r, centre.y + (right.y * a + up.y * b) * r, centre.z + (right.z * a + up.z * b) * r);
-        N.setXYZ(k, right.x * a + up.x * b - ahead.x * slope, right.y * a + up.y * b - ahead.y * slope, right.z * a + up.z * b - ahead.z * slope);
-        S.setXYZ(k, d / state.segmentLength, angle, x);
+        // As long as the skin is away from the middle, so that it can be drawn in.
+        N.setXYZ(k, (right.x * a + up.x * b - ahead.x * slope) * size, (right.y * a + up.y * b - ahead.y * slope) * size, (right.z * a + up.z * b - ahead.z * slope) * size);
+        S.setXYZ(k, d / state.segmentLength, angle, shown);
       }
       SHADE.forEach((side, j) => {
         const k = i * SHADE.length + j, off = side * (r * 1.75 + .010 * Math.min(1, r / radius)) + sway;
         Q.setXYZ(k, position.x + right.x * off + up.x * .003, position.y + right.y * off + up.y * .003, position.z + right.z * off + up.z * .003);
-        H.setX(k, (1 - Math.abs(side)) * Math.min(1, r / radius) * smooth(x / .05) * (.4 + .6 * smooth(d / .05)));
+        H.setXY(k, (1 - Math.abs(side)) * Math.min(1, r / radius) * smooth(x / .05) * (.4 + .6 * smooth(d / .05)), shown);
       });
       lastSpine.push({ s, position: position.clone().addScaledVector(up, r), up });
     });
@@ -563,6 +575,8 @@ function createClayActors({ THREE, parent, getState, frameAt, burst = () => {}, 
       const { root, model, beacon, food } = entry;
       root.visible = !!food;
       if (!food) continue;
+      const layer = inView(food, poseOf(food)) ? 0 : 2;
+      model.layers.set(layer); beacon.layers.set(layer);
       const left = Math.max(0, 1 - food.age / state.foodLifetime), phase = (food.u ?? 0) * 15 + (food.v ?? 0) * 11, age = clock - entry.born;
       const pop = reducedMotion ? 1 : age < .5 ? 1 - Math.exp(-age * 9) * Math.cos(age * 17) : 1;
       const ending = state.foodLifetime - food.age < 5 && !reducedMotion ? .90 + .10 * Math.sin(food.age * 11) : 1;

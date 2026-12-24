@@ -34,37 +34,37 @@ Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE.
   <!-- data-image may hold a picture to show in place of the live world. -->
   <section class="maps">
     <a class="map-card" data-map="sphere" data-image="" href="snake3d.html?map=sphere&lang=en">
-      <div class="porthole"><div class="surface-preview"></div></div>
+      <div class="map-view"><div class="surface-preview"></div></div>
       <div class="map-name" data-i18n="sphere">Sphere</div>
       <div class="map-world"></div>
       <div class="map-group">π₁ = 1</div>
     </a>
     <a class="map-card" data-map="torus" data-image="" href="snake3d.html?map=torus&lang=en">
-      <div class="porthole"><div class="surface-preview"></div></div>
+      <div class="map-view"><div class="surface-preview"></div></div>
       <div class="map-name" data-i18n="torus">Torus</div>
       <div class="map-world"></div>
       <div class="map-group">π₁ = ℤ × ℤ</div>
     </a>
     <a class="map-card" data-map="genus2" data-image="" href="snake3d.html?map=genus2&lang=en">
-      <div class="porthole"><div class="surface-preview"></div></div>
+      <div class="map-view"><div class="surface-preview"></div></div>
       <div class="map-name" data-i18n="genus2">Double Torus</div>
       <div class="map-world"></div>
       <div class="map-group">π₁ = ⟨a,b,c,d | [a,c][b,d]⟩</div>
     </a>
     <a class="map-card" data-map="mobius" data-image="" href="snake3d.html?map=mobius&lang=en">
-      <div class="porthole"><div class="surface-preview"></div></div>
+      <div class="map-view"><div class="surface-preview"></div></div>
       <div class="map-name" data-i18n="mobius">Möbius Strip</div>
       <div class="map-world"></div>
       <div class="map-group">π₁ = ℤ</div>
     </a>
     <a class="map-card" data-map="projective" data-image="" href="snake3d.html?map=projective&lang=en">
-      <div class="porthole"><div class="surface-preview"></div></div>
+      <div class="map-view"><div class="surface-preview"></div></div>
       <div class="map-name" data-i18n="projective">Projective Plane</div>
       <div class="map-world"></div>
       <div class="map-group">π₁ = ℤ/2</div>
     </a>
     <a class="map-card" data-map="klein" data-image="" href="snake3d.html?map=klein&lang=en">
-      <div class="porthole"><div class="surface-preview"></div></div>
+      <div class="map-view"><div class="surface-preview"></div></div>
       <div class="map-name" data-i18n="klein">Klein Bottle</div>
       <div class="map-world"></div>
       <div class="map-group">π₁ = ℤ ⋊ ℤ</div>
@@ -177,11 +177,8 @@ if (savedSpeed != null) {
 }
 applyLanguage();
 
-// Until a world is ready, its porthole shows its sky.
-document.querySelectorAll('.map-card').forEach(card => {
-  const { sky } = WORLDS[card.dataset.map];
-  card.querySelector('.surface-preview').style.background = `linear-gradient(${sky.top}, ${sky.middle} 55%, ${sky.bottom})`;
-});
+// A breath of each world's own air around it.
+document.querySelectorAll('.map-card').forEach(card => card.style.setProperty('--air', WORLDS[card.dataset.map].sky.middle));
 
 // Night sky behind the page, with a snake among its constellations.
 function drawStars() {
@@ -198,12 +195,14 @@ function drawStars() {
   };
   // A star next to a word looks like a full stop.
   const words = [...document.querySelectorAll('.cover h1, .subtitle, .speed-control, .links, .map-name, .map-world, .map-group')].map(o => o.getBoundingClientRect());
+  const free = (x, y, room) => !words.some(o => x > o.left - room && x < o.right + room && y > o.top - room && y < o.bottom + room);
   for (let i = 0; i < width * height / 5200; i++) {
     const [x, y, r, alpha, warm] = [random() * width, random() * height, .35 + 1.15 * random() ** 6, .25 + .6 * random(), random() < .3];
-    if (!words.some(o => x > o.left - 6 && x < o.right + 6 && y > o.top - 4 && y < o.bottom + 4)) star(x, y, r, alpha, warm ? '#ffe3b4' : '#ffffff');
+    if (free(x, y, 6)) star(x, y, r, alpha, warm ? '#ffe3b4' : '#ffffff');
   }
   const wide = width > 1020, size = wide ? 420 : 330, left = wide ? width * .03 : -20, top = wide ? height - 205 : 6;
   const snake = [[.02, .52], [.12, .40], [.24, .44], [.33, .60], [.45, .66], [.56, .55], [.62, .38], [.74, .28], [.86, .34], [.93, .24], [.88, .14], [.80, .19], [.86, .34]].map(([x, y]) => [left + x * size, top + y * size * .62]);
+  if (!snake.every(([x, y]) => free(x, y, 4))) return;
   ctx.globalAlpha = .20; ctx.strokeStyle = '#ffe3b4'; ctx.lineWidth = 1; ctx.beginPath(); snake.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.stroke();
   snake.forEach(([x, y], i) => star(x, y, i % 3 ? 1.2 : 1.9, .85, '#fff1d0'));
 }
@@ -221,14 +220,14 @@ for (const card of document.querySelectorAll('.map-card')) {
     img.src = imagePath;
     img.alt = card.querySelector('.map-name')?.textContent || '';
     holder.appendChild(img);
-    holder.classList.add('ready');
+    holder.classList.add('ready', 'still');
   } else holders.push({ holder, mapType: card.dataset.map });
 }
 function showIcons(make) {
   const icons = make(['slow', 'speedUp']);
-  for (const [id, type] of [['slowEnd', 'slow'], ['fastEnd', 'speedUp']]) document.getElementById(id).style.backgroundImage = `url(${icons[type].canvas.toDataURL()})`;
+  for (const [id, type] of [['slowEnd', 'slow'], ['fastEnd', 'speedUp']]) document.getElementById(id).style.backgroundImage = `url(${icons[type].toDataURL()})`;
 }
-// Without WebGL the cards keep their skies and still lead to the maps.
+// Without WebGL the cards keep their names and still lead to the maps.
 try { createWorldGallery({ THREE, holders, emblem: document.getElementById('emblem'), onIcons: showIcons }); }
 catch (error) { console.warn('The previews are not available:', error); }
 </script>

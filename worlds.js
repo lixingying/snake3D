@@ -5,10 +5,13 @@
 // here: sky, light, ground and the things that grow on it (see world-props.js).
 // view: how it is first seen. Its attitude (degrees about x, y, z), the distance
 // that frames it, and the width it needs for its height.
+// lens: how much ground the overhead camera frames around the snake's head, and
+// how high above it the camera hangs.
 const WORLDS = {
   sphere: {
     name: { en: 'The Meadow', zh: '草甸' },
     view: { turn: [-6, 24, 0], distance: 3.45, width: 1 },
+    lens: { reach: .69, height: 1.7 },
     accent: '#ffd36b',
     sky: { top: '#10194a', middle: '#3b64a8', bottom: '#f5ad8d', glow: '#ffe0b0', stars: .8 },
     light: { key: '#fff0d2', keyPower: 3.1, sky: '#a9c8ff', ground: '#6a7a4a', fill: 1.15, rim: '#ffb58a', rimPower: 1.5, reflect: .55 },
@@ -35,6 +38,7 @@ const WORLDS = {
   torus: {
     name: { en: 'The Lagoon', zh: '环礁' },
     view: { turn: [-22, 14, -106], distance: 4.2, width: 1.05 },
+    lens: { reach: .74, height: 1.8 },
     accent: '#7df0e0',
     sky: { top: '#0b2350', middle: '#1f7fa6', bottom: '#ffc9a0', glow: '#fff0c4', stars: .55 },
     light: { key: '#fff1d6', keyPower: 3.2, sky: '#a6e4ff', ground: '#3f8f8a', fill: 1.2, rim: '#ffc2a1', rimPower: 1.4, reflect: .7 },
@@ -64,6 +68,7 @@ const WORLDS = {
   genus2: {
     name: { en: 'The Snowfield', zh: '雪原' },
     view: { turn: [-32, 60, -4], distance: 3.3, width: 1.2 },
+    lens: { reach: .6, height: 1.5 },
     accent: '#a9e6ff',
     sky: { top: '#0a1236', middle: '#24508a', bottom: '#9fdbe6', glow: '#c6fff0', stars: 1, aurora: '#6df5c1' },
     light: { key: '#fff2df', keyPower: 2.7, sky: '#b8d8ff', ground: '#7a8fc0', fill: 1.1, rim: '#8ff0ff', rimPower: 1.6, reflect: .6 },
@@ -80,9 +85,10 @@ const WORLDS = {
       float sparkle = wCell(ivec3(floor(p * 150.)));
       g.glow = vec3(.75, .9, 1.) * step(.9965, sparkle) * (.35 + .65 * sin(uTime * 2. + sparkle * 9000.)) * .55 * land;
       // Frozen lakes.
-      vec2 plates = wPlates(p * 5.2 + fine.yzw * .015);
+      vec2 plates = vec2(1., 0.);
+      if (shore < .05) plates = wPlates(p * 5.2 + fine.yzw * .015);
       vec3 ice = mix(ICE, ABYSS, smoothstep(.0, .17, -shore) * .75);
-      ice = mix(ice, CRACK, (1. - smoothstep(.0, .03, plates.x)) * .65 + .12 * plates.y);
+      ice = mix(ice, CRACK, wLine(plates.x, .0, .03, grain * 5.2) * .65 + .12 * plates.y);
       g.color = mix(ice, g.color, land);
       g.color = mix(g.color, DUSK * .92, .75 * smoothstep(.014, .0, abs(shore)));
       g.rough = mix(.13, g.rough, land);
@@ -95,6 +101,7 @@ const WORLDS = {
   mobius: {
     name: { en: 'The Dunes', zh: '沙丘' },
     view: { turn: [38, 14, 0], distance: 4, width: 1.15 },
+    lens: { reach: 1.12, height: 2.6 },
     accent: '#ffc27d',
     sky: { top: '#17123f', middle: '#5b3a8c', bottom: '#ee8a86', glow: '#ffd2b0', stars: .8 },
     light: { key: '#fff0d6', keyPower: 3.0, sky: '#cfc4ff', ground: '#b98a86', fill: 1.25, rim: '#ff9f9a', rimPower: 1.5, reflect: .32 },
@@ -114,7 +121,7 @@ const WORLDS = {
       // Dry lake beds, cracked into plates.
       vec2 plates = wPlates(p * 7.5);
       vec3 clay = mix(CLAY, SHADE, .25 + .5 * plates.y);
-      clay = mix(CRACK, clay, smoothstep(.02, .055, plates.x));
+      clay = mix(clay, CRACK, wLine(plates.x, .02, .055, grain * 7.5));
       g.color = mix(clay, g.color, smoothstep(-.012, .012, shore + (fine.x - .5) * .02));
       // One caravan trail down the middle. After a lap it is on the other side.
       float along = fract(uv.x * 92.), across = uv.y - .5;
@@ -135,6 +142,7 @@ const WORLDS = {
   projective: {
     name: { en: 'The Crystal Grotto', zh: '晶洞' },
     view: { turn: [17, 14, 63], distance: 3.75, width: 1.1 },
+    lens: { reach: .98, height: 2.35 },
     accent: '#a6f3ff',
     sky: { top: '#0c0726', middle: '#3a1c70', bottom: '#c05fae', glow: '#8cf0ff', stars: 1.1 },
     light: { key: '#f3e2ff', keyPower: 2.5, sky: '#9c86ff', ground: '#c05fae', fill: 1.35, rim: '#74f0ff', rimPower: 2.0, reflect: .75 },
@@ -150,7 +158,7 @@ const WORLDS = {
       g.color = mix(g.color, MOSS, .6 * smoothstep(.03, -.05, shore + (fine.x - .5) * .03));
       g.slope = fine.yzw * .05 + broad.yzw * .12;
       g.rough = .55;
-      float line = 1. - smoothstep(.004, .020, plates.x), halo = exp(-plates.x * 12.);
+      float line = wLine(plates.x, .004, .020, grain * 2.7), halo = exp(-plates.x * 12.);
       float pulse = .72 + .28 * sin(uTime * .8 + broad.x * 22.);
       vec3 tint = mix(VEIN, HOT, smoothstep(.44, .60, broad.x));
       g.color *= .8 + .2 * smoothstep(.0, .09, plates.x);
@@ -163,6 +171,7 @@ const WORLDS = {
   klein: {
     name: { en: 'The Bottled Sea', zh: '瓶中海' },
     view: { turn: [0, 0, -14], distance: 4, width: 1 },
+    lens: { reach: .84, height: 2 },
     accent: '#8ff5ea',
     sky: { top: '#04152f', middle: '#0e5a7d', bottom: '#7fe0cf', glow: '#c8fff2', stars: .5 },
     light: { key: '#f2fff8', keyPower: 2.8, sky: '#9fe9ff', ground: '#2f7f8c', fill: 1.3, rim: '#a8fff0', rimPower: 1.8, reflect: 1 },
@@ -199,7 +208,7 @@ void wWater(inout Ground g, vec3 p, float shore, float height) {
   vec3 color = mix(SHALLOW, SEA, smoothstep(.0, .13, -height + (swell.x - .5) * .025));
   color += .03 * (chop.x - .5);
   float lap = .036 + .012 * sin(uTime * .9 + swell.x * 8.);
-  float ring = (1. - smoothstep(.0035, .0065, abs(depth - lap))) * smoothstep(.30, .52, chop.x);
+  float ring = wLine(abs(depth - lap), .0035, .0065, length(fwidth(p))) * smoothstep(.30, .52, chop.x);
   float edge = 1. - smoothstep(.0, .004, depth - .008 - .008 * chop.x);
   float foam = max(edge, ring * .75);
   g.color = mix(mix(color, FOAM, foam), g.color, land);
@@ -223,7 +232,7 @@ Ground wGround(vec3 p, vec3 up, vec2 uv) {
   vec4 relief = wRelief(p, ${float(frequency)}, vec3(${offset.map(float).join(', ')}));
   vec3 fall = relief.yzw - dot(relief.yzw, up) * up;
   // Distance to the coast, positive on land.
-  float height = relief.x - ${float(level)}, shore = height / max(length(fall), .28), land = wStep(0., shore);
+  float height = relief.x - ${float(level)}, shore = height / max(length(fall), .28), land = wStep(0., shore), grain = length(fwidth(p));
   ${world.ground}
   return g;
 }`;

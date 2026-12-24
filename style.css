@@ -74,13 +74,14 @@ body[data-page='game'] { overflow: hidden; user-select: none; -webkit-user-selec
 .paused .when-paused { display: inline; }
 .btn-row { position: fixed; z-index: 4; right: 24px; bottom: 42px; width: var(--chart-width); display: flex; justify-content: center; gap: 30px; }
 
-/* The chart: a lens in a brass ring. The ground inside it is painted by the 3D canvas below. */
+/* The chart: a lens in a brass ring. What it shows is drawn by the 3D canvas below. */
 #map-panel { position: fixed; z-index: 3; right: 24px; top: calc(50% - 8px); transform: translateY(-50%); width: var(--chart-width); touch-action: none; cursor: pointer; }
 .map-title { position: absolute; left: 0; right: 0; bottom: calc(100% + 2px); text-align: center; font-size: .78rem; letter-spacing: .06em; color: var(--soft); text-shadow: 0 1px 8px #080c2c; }
 .lens { position: relative; width: 100%; aspect-ratio: 1; }
 #mapCanvas { display: block; width: 100%; height: 100%; touch-action: none; position: relative; }
 .lens::before { content: ''; position: absolute; inset: 1.5%; border-radius: 50%; filter: drop-shadow(0 14px 24px #04061a80);
-  background: radial-gradient(closest-side, transparent 89.3%, #ffe0a6 89.8% 90.6%, #141c48 91.2%, #232e6b 95%, #111840 98.4%, #ffe0a6 98.9% 99.6%, transparent 100%); }
+  background: radial-gradient(ellipse 30% 15% at 35% 17.5%, #ffffff2b, #ffffff12 55%, transparent), radial-gradient(closest-side, transparent 74%, #0a103066 89.5%, transparent 89.6%),
+    radial-gradient(closest-side, transparent 89.3%, #ffe0a6 89.8% 90.6%, #141c48 91.2%, #232e6b 95%, #111840 98.4%, #ffe0a6 98.9% 99.6%, transparent 100%); }
 .lens::after { content: ''; position: absolute; inset: 1.5%; border-radius: 50%; background: repeating-conic-gradient(from -.5deg, #ffe7bb 0 1deg, transparent 1deg 15deg);
   -webkit-mask: radial-gradient(closest-side, transparent 93.4%, #000 93.8% 96.4%, transparent 96.8%); mask: radial-gradient(closest-side, transparent 93.4%, #000 93.8% 96.4%, transparent 96.8%); }
 .steer { position: absolute; bottom: 0; display: grid; place-items: center; width: 15%; aspect-ratio: 1; border-radius: 50%; background: var(--panel); border: 1px solid var(--edge); transition: background .1s, color .1s; pointer-events: none; }
@@ -168,7 +169,7 @@ body[data-page='game'] { overflow: hidden; user-select: none; -webkit-user-selec
 /* ---------- The home page ---------- */
 body[data-page='selection'] { min-height: 100dvh; background: linear-gradient(168deg, #0a1034 0%, #1d2a66 46%, #58498c 74%, #c98c86 100%) fixed; }
 #stars { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.gallery { position: relative; min-height: 100dvh; display: grid; grid-template-columns: minmax(300px, 27vw) minmax(0, 900px); gap: clamp(28px, 5vw, 84px); align-items: center; justify-content: center; padding: 32px clamp(22px, 4vw, 64px); }
+.gallery { position: relative; min-height: 100dvh; display: grid; grid-template-columns: minmax(300px, 27vw) minmax(0, 1120px); gap: clamp(28px, 5vw, 84px); align-items: center; justify-content: center; padding: 32px clamp(22px, 4vw, 64px); }
 .cover { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .emblem { position: relative; width: clamp(170px, 18vw, 250px); aspect-ratio: 1; margin-bottom: 4px; display: grid; place-items: center; }
 .emblem .ouroboros { width: 34%; opacity: .75; transition: opacity .5s; }
@@ -192,13 +193,14 @@ body[data-page='selection'] { min-height: 100dvh; background: linear-gradient(16
 
 .maps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(18px, 3.4vh, 36px) clamp(16px, 2.4vw, 38px); }
 .map-card { display: block; text-align: center; border-radius: 26px; }
-.porthole { position: relative; width: min(100%, 35vh); margin: 0 auto; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 18px 34px #04061a7a; transition: transform .28s cubic-bezier(.2, 1.2, .4, 1), box-shadow .28s; }
-.porthole::before { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: 50%; background: radial-gradient(closest-side, transparent 91.2%, #ffe0a6 91.7% 92.5%, #141c48 93%, #2a3678 96%, #111840 98.6%, #ffe0a6 99% 99.7%, transparent 100%); }
-.porthole::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: 50%; box-shadow: inset 0 0 26px 6px #060a2470; pointer-events: none; }
-.surface-preview { position: absolute; inset: 3.6%; border-radius: 50%; overflow: hidden; }
-.surface-preview canvas, .surface-preview img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .7s; }
+/* The worlds float freely; snow and bubbles may drift a little beyond the card. */
+.map-view { position: relative; width: min(100%, 35vh); margin: 0 auto; aspect-ratio: 1; transition: transform .28s cubic-bezier(.2, 1.2, .4, 1); }
+.map-view::before { content: ''; position: absolute; inset: -14%; background: radial-gradient(closest-side, var(--air), transparent); opacity: .34; transition: opacity .28s; pointer-events: none; }
+.surface-preview { position: absolute; inset: -9%; pointer-events: none; } .surface-preview.still { inset: 0; }
+.surface-preview canvas, .surface-preview img { display: block; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .7s; }
 .surface-preview.ready canvas, .surface-preview img { opacity: 1; }
-.map-card:hover .porthole, .map-card:focus-visible .porthole { transform: translateY(-5px) scale(1.025); box-shadow: 0 20px 38px #04061a90, 0 0 34px 2px #ffd36b8c; }
+.map-card:hover .map-view, .map-card:focus-visible .map-view { transform: translateY(-5px); }
+.map-card:hover .map-view::before, .map-card:focus-visible .map-view::before { opacity: .85; }
 .map-name { margin-top: 13px; color: #fff3da; font: 600 1.3rem/1.2 var(--serif); letter-spacing: .02em; transition: color .2s; }
 .map-card:hover .map-name { color: #ffe3a3; }
 .map-world { margin-top: 3px; font-size: .8rem; color: var(--soft); font-variant-numeric: tabular-nums; }
@@ -207,7 +209,7 @@ body[data-page='selection'] { min-height: 100dvh; background: linear-gradient(16
 @media (max-width: 1020px) {
   .gallery { grid-template-columns: minmax(0, 760px); gap: 34px; align-content: start; padding-top: calc(20px + env(safe-area-inset-top)); padding-bottom: calc(34px + env(safe-area-inset-bottom)); }
   .emblem { width: 176px; } .subtitle { max-width: 36em; margin: 11px 0 18px; } .links { margin-top: 18px; }
-  .porthole { width: 100%; }
+  .map-view { width: 100%; }
 }
 @media (max-width: 620px) {
   .maps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px; }

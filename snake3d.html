@@ -953,7 +953,8 @@ stageElement.appendChild(renderer.domElement);
 
 // The landscape modules are optional. Everything below works without them.
 const world = window.createWorldSurface ? WORLDS[MAP_TYPE] : null;
-const looks = { THREE, renderer, scene, parent: surfaceGroup, mapType: MAP_TYPE, reducedMotion: REDUCED_MOTION };
+const lens = { value: 0 }; // 1 while the overhead camera takes its picture.
+const looks = { THREE, renderer, scene, parent: surfaceGroup, mapType: MAP_TYPE, reducedMotion: REDUCED_MOTION, lens };
 const stage = world && window.createWorldStage?.(looks);
 const ground = world && createWorldSurface(looks);
 const scenery = world && window.createWorldProps?.({ ...looks, geometry: ground.geometry });
@@ -970,6 +971,7 @@ const VIEW_DIRECTION = new THREE.Vector3(2.94, 2.352, 4.62).normalize();
 const VIEW_MIN_DISTANCE = 2.2;
 const VIEW_MAX_DISTANCE = 9;
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 40);
+camera.layers.enable(2); // See world-chart.js.
 const UPRIGHT = new THREE.Quaternion(), turnAxis = new THREE.Vector3(), turnStep = new THREE.Quaternion();
 const HOME_TURN = new THREE.Quaternion().setFromEuler(new THREE.Euler(...HOME_VIEW.turn.map(THREE.MathUtils.degToRad), 'YXZ'));
 surfaceGroup.quaternion.copy(HOME_TURN);
@@ -1288,8 +1290,12 @@ function visualSurfaceFrame(item) {
 
 const clayActors = createClayActors({
   THREE, parent: surfaceGroup, frameAt: visualSurfaceFrame, getState: () => continuousGame.state(),
-  burst: options => stage?.burst(options), ground: !world?.glass,
+  burst: options => stage?.burst(options), ground: !world?.glass, lens, inView: (...place) => inView(...place),
 });
+// Whether the overhead camera should show what is at a place of the surface.
+function inView(point, pose = clayActors.poseOf(point)) {
+  return !overhead || overhead.shows(chartView.projector.anchor(point), pose.position, pose.up);
+}
 let portalActors = null;
 
 // Plants bow to the snake, and to everything the player has to see.
@@ -1347,33 +1353,63 @@ function makeCutLabel(label, color) {
 }
 
 function createCutOverlayGroup() {
-  const group = new THREE.Group();
+  const group = new THREE.Group(), bothSides = ['klein', 'projective'].includes(MAP_TYPE);
   group.name = 'cut-overlay';
-  for (const { label, closed = false, seeds, points: ready } of cutPaths()) {
+  cutLines = cutPaths().map(({ label, closed = false, seeds, places, points: ready }) => {
     const points = ready || seeds.map(seed => { const f = visualSurfaceFrame(seed); return f.position.clone().addScaledVector(f.normal, .004); });
     const color = CUT_COLORS[label], curve = new THREE.CatmullRomCurve3(closed ? points.slice(0, -1) : points, closed, 'centripetal');
     const geometry = new THREE.TubeGeometry(curve, points.length * 2, .0095, 8, closed);
     // Bright where it is in view, a hint of it where the ground hides it.
     const seen = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, toneMapped: false }));
     const covered = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, toneMapped: false, transparent: true, opacity: .28, depthWrite: false, depthFunc: THREE.GreaterDepth }));
-    seen.renderOrder = 1; covered.renderOrder = 3;
+    seen.renderOrder = 1; covered.renderOrder = 3; covered.layers.set(2);
     const sprite = makeCutLabel(label, color);
-    sprite.position.copy(points.reduce((best, p) => p.dot(VIEW_DIRECTION) > best.dot(VIEW_DIRECTION) ? p : best)).multiplyScalar(1.07);
+    sprite.position.copy(points.reduce((best, p) => p.dot(VIEW_DIRECTION) > best.dot(VIEW_DIRECTION) ? p : best)).multiplyScalar(1.07); sprite.layers.set(2);
     group.add(seen, covered, sprite);
-  }
+    // The same places as the chart finds them, from whichever side the snake is on.
+    const runs = places ? [places.map(place => ({ place, normal: estimateGenus2Normal(place.x, place.y, place.z) }))]
+      : (bothSides ? [1, -1] : [1]).map(side => seeds.map(seed => {
+        const point = { ...seed, side: seed.side * side };
+        return { ...chartView.projector.place(point), normal: visualSurfaceFrame(point).normal };
+      }));
+    const line = { label, color, runs };
+    if (overhead) { line.follow = followCut(points, runs, seen); group.add(line.follow.sprite = makeCutLabel(label, color)); }
+    return line;
+  });
   return group;
+}
+
+// A cut in the overhead picture: absent wherever that camera leaves the ground
+// out, and with a label of its own that keeps to the middle of the picture.
+function followCut(points, runs, { geometry, material }) {
+  const position = geometry.getAttribute('position'), shown = new THREE.BufferAttribute(new Float32Array(position.count), 1), spot = new THREE.Vector3();
+  geometry.setAttribute('shown', shown);
+  const nearest = Array.from({ length: position.count }, (_, i) => {
+    spot.fromBufferAttribute(position, i);
+    return points.reduce((best, p, k) => p.distanceToSquared(spot) < points[best].distanceToSquared(spot) ? k : best, 0);
+  });
+  material.onBeforeCompile = shader => {
+    shader.uniforms.uLens = lens;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float shown; varying float vShown;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvShown = shown;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShown; uniform float uLens;').replace('#include <color_fragment>', '#include <color_fragment>\nif (uLens > .5 && vShown < .5) discard;');
+  };
+  return function follow() {
+    const { sprite } = follow, marks = points.map((p, k) => runs.some(run => overhead.shows(run[k], p, run[k].normal)));
+    let least = .4;
+    sprite.visible = false; sprite.scale.setScalar(.085); sprite.layers.set(1);
+    points.forEach((p, k) => {
+      if (!marks[k] || !runs.some(run => overhead.faces(p, run[k].normal))) return;
+      // The snake lies in the lower half, so the upper one is better.
+      const q = overhead.seen(p), off = Math.abs(Math.hypot(q.x, q.y) - .58) + (q.y < 0 ? .2 : 0);
+      if (off < least) { least = off; sprite.visible = true; sprite.position.copy(p); }
+    });
+    nearest.forEach((k, i) => shown.setX(i, marks[k] ? 1 : 0)); shown.needsUpdate = true;
+  };
 }
 
 let cutOverlayGroup = null, cutLines = [];
 function showCuts(visible) {
-  if (visible && !cutOverlayGroup) {
-    cutOverlayGroup = createCutOverlayGroup();
-    surfaceGroup.add(cutOverlayGroup);
-    // The same lines on the chart, from whichever side the snake is on.
-    cutLines = cutPaths().map(({ label, seeds, places }) => ({ label, color: CUT_COLORS[label],
-      runs: places ? [places.map(place => ({ place }))]
-        : (['klein', 'projective'].includes(MAP_TYPE) ? [1, -1] : [1]).map(side => seeds.map(seed => chartView.projector.place({ ...seed, side: seed.side * side }))) }));
-  }
+  if (visible && !cutOverlayGroup) surfaceGroup.add(cutOverlayGroup = createCutOverlayGroup());
   if (cutOverlayGroup) cutOverlayGroup.visible = visible;
 }
 
@@ -2284,7 +2320,7 @@ document.getElementById('resetCam').addEventListener('click', resetCamera);
 function init() {
   applyStaticText();
   clearMsgTimer(); clearSteering(); hideWin(); pi1LastStep = null;
-  chartView.reset();
+  chartView.reset(); overhead?.reset();
   best = parseInt(localStorage.getItem('snake3dBest_' + MAP_TYPE) || '0');
   const start = MAP_TYPE === 'sphere' ? navigation.seed(0.52, 0.52, 'F')
     : MAP_TYPE === 'genus2' ? navigation.seed(0.5, 0.5, genus2StartFaceKey())
@@ -2294,7 +2330,7 @@ function init() {
   continuousGame.reset(start);
   if (MAP_TYPE === 'projective' && !portalActors) {
     portalActors = createSurfacePortals({ THREE, parent: surfaceGroup, atlas, frameAt: visualSurfaceFrame,
-      getState: () => continuousGame.state() });
+      getState: () => continuousGame.state(), inView: portal => inView(portal) || inView(navigation.oppositeSide(portal)) });
   }
   setMsg(''); updateUI(); resetCamera();
   // Arrive from a little further away.
@@ -2302,7 +2338,7 @@ function init() {
 }
 
 /* ===========================
-   LOCAL MAP (2D CHART)
+   LOCAL CHART
    =========================== */
 const mapCanvas = document.getElementById('mapCanvas');
 const touchControlZone = document.getElementById('touch-control-zone');
@@ -2332,16 +2368,13 @@ bindChartControlSurface(mapCanvas);
 bindChartControlSurface(document.getElementById('map-panel'));
 bindChartControlSurface(touchControlZone);
 
-// With the landscape loaded, the chart shows the true ground and its landmarks.
-const lens = ground && window.createWorldChart?.({ THREE, renderer, mapType: MAP_TYPE, surface: ground });
-const icons = lens ? createWorldIcons({ THREE, renderer, models: { ...scenery?.models, ...createFoodModels(THREE) },
-  types: [...new Set((scenery?.placed || []).map(item => item.type)), ...Object.keys(FOOD_DEF)] }) : null;
-let lensView = null;
+// With the landscape loaded, a camera above the snake's head shows the
+// neighbourhood. Without it the chart is drawn flat.
 const chartView = createChartView({ THREE, canvas: mapCanvas, parent: surfaceGroup, atlas, navigation, mapType: MAP_TYPE, implicitSurface,
-  frameAt: visualSurfaceFrame, colors: FOOD_TINT, icons, landmarks: scenery?.placed || [], lines: () => topologyHintsVisible ? cutLines : [],
+  frameAt: visualSurfaceFrame, colors: FOOD_TINT, lines: () => topologyHintsVisible ? cutLines : [], drawing: !(stage && window.createWorldChart),
   radius: MAP_TYPE === 'genus2' ? 0.63 : MAP_TYPE === 'mobius' ? 1.2 : undefined,
-  unfold: MAP_TYPE === 'genus2' || MAP_TYPE === 'mobius',
-  drawGround: lens ? view => { ground.setChart(view.chart); lensView = view; } : null });
+  unfold: MAP_TYPE === 'genus2' || MAP_TYPE === 'mobius' });
+const overhead = stage && window.createWorldChart ? createWorldChart({ ...looks, stage, surface: ground, projector: chartView.projector }) : null;
 for (const item of scenery?.placed || []) {
   // Which side of a two-sided surface something stands on is told by its normal.
   const point = navigation.seed(item.uv[0], item.uv[1]);
@@ -2352,8 +2385,11 @@ for (const item of scenery?.placed || []) {
   } else item.anchor = MAP_TYPE === 'sphere' ? { place: item.position.clone().normalize() }
     : MAP_TYPE === 'genus2' ? { place: item.position } : chartView.projector.place(point);
 }
-if (icons) for (const [id, type] of [['scoreIcon', 'grow'], ...Object.keys(FOOD_DEF).map(type => [type + 'Icon', type])]) {
-  document.getElementById(id).style.backgroundImage = 'url(' + icons[type].canvas.toDataURL() + ')';
+if (overhead) {
+  const icons = createWorldIcons({ THREE, renderer, models: createFoodModels(THREE), types: Object.keys(FOOD_DEF) });
+  for (const [id, type] of [['scoreIcon', 'grow'], ...Object.keys(FOOD_DEF).map(type => [type + 'Icon', type])]) {
+    document.getElementById(id).style.backgroundImage = 'url(' + icons[type].toDataURL() + ')';
+  }
 }
 function drawMiniMap(now = 0) { chartView.update(continuousGame.state(), now); }
 
@@ -2367,18 +2403,21 @@ function render(now = performance.now()) {
   continuousGame.update(elapsed);
   const state = syncContinuousState(), seconds = now / 1000, dt = Math.max(0, Math.min(elapsed, .05));
   moveView(dt);
+  drawMiniMap(now);
+  overhead?.follow(visualSurfaceFrame(state.head), chartView.chart, dt);
   clayActors.update(now);
   portalActors?.update();
-  drawMiniMap(now);
+  if (topologyHintsVisible) for (const line of cutLines) line.follow?.();
   stage?.update(seconds, dt);
   ground?.update(REDUCED_MOTION ? 0 : seconds);
-  scenery?.update({ time: seconds, dt, near: openClearings(state) });
+  scenery?.update({ time: seconds, dt, near: openClearings(state),
+    inView: overhead && (item => overhead.shows(item.anchor, item.position, item.normal)) });
   updatePi1Panel();
   updateUI();
   renderer.render(scene, camera);
-  if (lensView) {
-    const box = mapCanvas.getBoundingClientRect();
-    lens.draw({ reaches: lensView.reaches, rect: { left: box.left, top: box.top, size: box.width }, height: stageElement.clientHeight });
+  if (overhead) {
+    const { left, top, width: size } = mapCanvas.getBoundingClientRect();
+    overhead.draw({ left, top, size }, camera.view.fullHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))));
   }
   watchPace(elapsed);
 }
@@ -2386,7 +2425,7 @@ function render(now = performance.now()) {
 let lastRenderTime = null;
 layoutView();
 init();
-if (urlParams.get('debug') === '1') window.snakeDebug = { game: continuousGame, navigation, atlas, chartView, clayActors, portalActors, surfacePoint, surfaceFrame: visualSurfaceFrame, THREE,
+if (urlParams.get('debug') === '1') window.snakeDebug = { game: continuousGame, navigation, atlas, chartView, clayActors, portalActors, overhead, surfacePoint, surfaceFrame: visualSurfaceFrame, THREE,
   renderer, scene, camera, surfaceGroup, stage, scenery };
 render();
 document.getElementById('loading').style.display = 'none';

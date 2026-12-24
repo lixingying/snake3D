@@ -39,15 +39,15 @@ vec4 wFbm(vec3 x, int octaves) {
 // Cellular plates: x the distance to the nearest border, y an id per plate.
 vec2 wPlates(vec3 x) {
   vec3 i = floor(x), f = x - i;
-  float first = 9., second = 9., id = 0.;
+  float first = 99., second = 99., id = 0.; // Squares of distances.
   for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) for (int c = -1; c <= 1; c++) {
     ivec3 cell = ivec3(i) + ivec3(a, b, c);
     uint n = wHash(cell);
-    vec3 seed = vec3(uvec3(n, n * 16807u, n * 48271u) >> 8u) * (1. / 16777215.);
-    float d = distance(vec3(a, b, c) + .1 + seed * .8, f);
+    vec3 seed = vec3(uvec3(n, n * 16807u, n * 48271u) >> 8u) * (1. / 16777215.), way = vec3(a, b, c) + .1 + seed * .8 - f;
+    float d = dot(way, way);
     if (d < first) { second = first; first = d; id = seed.x; } else if (d < second) second = d;
   }
-  return vec2(second - first, id);
+  return vec2(sqrt(second) - sqrt(first), id);
 }
 // Relief shared by the renderer and the planter: warped, four octaves.
 vec4 wRelief(vec3 p, float frequency, vec3 offset) {
@@ -57,6 +57,12 @@ vec4 wRelief(vec3 p, float frequency, vec3 offset) {
   return vec4(n.x, n.yzw * frequency);
 }
 float wStep(float edge, float x) { float w = max(fwidth(x), 1e-5); return clamp((x - edge) / w + .5, 0., 1.); }
+// A drawn line: far is the distance from its middle, grain the size of a pixel.
+// Where the ground turns away a line gets thinner than a pixel. There it fades,
+// instead of breaking into dots.
+float wLine(float far, float inner, float outer, float grain) {
+  return (1. - smoothstep(inner, outer + grain * .5, far)) * min(1., (inner + outer) * 1.25 / grain);
+}
 `;
 
 const worldNoise = (() => {

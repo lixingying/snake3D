@@ -3,7 +3,8 @@
 
 // A whirl of light on each local side of the intact surface. No surface
 // geometry or material is cut: teleportation only changes the snake's side.
-function createSurfacePortals({ THREE, parent, atlas, frameAt, getState }) {
+// inView: whether the overhead camera should show it (see world-chart.js).
+function createSurfacePortals({ THREE, parent, atlas, frameAt, getState, inView = () => true }) {
   const group = new THREE.Group();
   group.name = 'surface-portals';
   parent.add(group);
@@ -99,6 +100,7 @@ function createSurfacePortals({ THREE, parent, atlas, frameAt, getState }) {
     }
     for (const portal of state.portals) {
       if (!entries.has(portal.id)) entries.set(portal.id, create(portal));
+      entries.get(portal.id).marker.layers.set(inView(portal) ? 0 : 2);
       const { uTime, uOpen, uHeld, uEnding } = entries.get(portal.id).material.uniforms, left = portal.lifetime - portal.age;
       uTime.value = reducedMotion ? .6 : portal.age;
       uOpen.value = reducedMotion ? 1.1 : Math.min(1.1, Math.min(portal.age * 2.2, portal.heldActive ? 9 : left * 1.6) + .02);
