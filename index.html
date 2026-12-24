@@ -37,37 +37,31 @@ Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE.
       <div class="map-view"><div class="surface-preview"></div></div>
       <div class="map-name" data-i18n="sphere">Sphere</div>
       <div class="map-world"></div>
-      <div class="map-group">π₁ = 1</div>
     </a>
     <a class="map-card" data-map="torus" data-image="" href="snake3d.html?map=torus&lang=en">
       <div class="map-view"><div class="surface-preview"></div></div>
       <div class="map-name" data-i18n="torus">Torus</div>
       <div class="map-world"></div>
-      <div class="map-group">π₁ = ℤ × ℤ</div>
     </a>
     <a class="map-card" data-map="genus2" data-image="" href="snake3d.html?map=genus2&lang=en">
       <div class="map-view"><div class="surface-preview"></div></div>
       <div class="map-name" data-i18n="genus2">Double Torus</div>
       <div class="map-world"></div>
-      <div class="map-group">π₁ = ⟨a,b,c,d | [a,c][b,d]⟩</div>
     </a>
     <a class="map-card" data-map="mobius" data-image="" href="snake3d.html?map=mobius&lang=en">
       <div class="map-view"><div class="surface-preview"></div></div>
       <div class="map-name" data-i18n="mobius">Möbius Strip</div>
       <div class="map-world"></div>
-      <div class="map-group">π₁ = ℤ</div>
     </a>
     <a class="map-card" data-map="projective" data-image="" href="snake3d.html?map=projective&lang=en">
       <div class="map-view"><div class="surface-preview"></div></div>
       <div class="map-name" data-i18n="projective">Projective Plane</div>
       <div class="map-world"></div>
-      <div class="map-group">π₁ = ℤ/2</div>
     </a>
     <a class="map-card" data-map="klein" data-image="" href="snake3d.html?map=klein&lang=en">
       <div class="map-view"><div class="surface-preview"></div></div>
       <div class="map-name" data-i18n="klein">Klein Bottle</div>
       <div class="map-world"></div>
-      <div class="map-group">π₁ = ℤ ⋊ ℤ</div>
     </a>
   </section>
 </main>
@@ -88,7 +82,7 @@ const I18N = {
     toggle: '中文',
     classicVersion: 'Classic',
     source: 'GitHub',
-    subtitle: 'Six surfaces, six small worlds. Bite your own tail with a loop that cannot be shrunk to a point, and you win. Every loop on the sphere can, so there any loop will do.',
+    subtitle: 'Six surfaces, six small worlds. Bite your own tail with a loop that cannot be shrunk to a point, and you win. (Every loop on the sphere can, so there any loop will do.)',
     sphere: 'Sphere',
     torus: 'Torus',
     genus2: 'Double Torus',
@@ -106,7 +100,7 @@ const I18N = {
     toggle: 'English',
     classicVersion: '原版',
     source: 'GitHub',
-    subtitle: '六个曲面，六个小世界。带着蛇绕一圈，咬住自己的尾巴：绕出一条缩不成一点的环，就赢了。球面上所有环都能缩成一点，所以随便哪种环都算赢。',
+    subtitle: '六个曲面，六个小世界。带着蛇绕一圈，咬住自己的尾巴：绕出一条缩不成一点的环，就赢了。（球面上所有环都能缩成一点，所以随便哪种环都算赢。）',
     sphere: '球面',
     torus: '环面',
     genus2: '双孔曲面',
@@ -194,7 +188,7 @@ function drawStars() {
     for (const [w, h] of [[r * 5, r * .35], [r * .35, r * 5]]) { ctx.beginPath(); ctx.ellipse(x, y, w, h, 0, 0, Math.PI * 2); ctx.fill(); }
   };
   // A star next to a word looks like a full stop.
-  const words = [...document.querySelectorAll('.cover h1, .subtitle, .speed-control, .links, .map-name, .map-world, .map-group')].map(o => o.getBoundingClientRect());
+  const words = [...document.querySelectorAll('.cover h1, .subtitle, .speed-control, .links, .map-name, .map-world')].map(o => o.getBoundingClientRect());
   const free = (x, y, room) => !words.some(o => x > o.left - room && x < o.right + room && y > o.top - room && y < o.bottom + room);
   for (let i = 0; i < width * height / 5200; i++) {
     const [x, y, r, alpha, warm] = [random() * width, random() * height, .35 + 1.15 * random() ** 6, .25 + .6 * random(), random() < .3];

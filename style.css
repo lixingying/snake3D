@@ -176,7 +176,7 @@ body[data-page='selection'] { min-height: 100dvh; background: linear-gradient(16
 .emblem canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .8s; }
 .emblem.ready canvas { opacity: 1; } .emblem.ready .ouroboros { opacity: 0; }
 .cover h1 { font: 600 clamp(2rem, 3.3vw, 3.1rem)/1.16 var(--serif); letter-spacing: .015em; color: #fff0cf; text-shadow: 0 2px 26px #ffcf7a47; text-wrap: balance; }
-.subtitle { margin: 15px 0 24px; max-width: 24em; font-size: .92rem; line-height: 1.75; color: var(--soft); text-wrap: pretty; }
+.subtitle { margin: 15px 0 24px; max-width: 24em; font-size: .92rem; line-height: 1.75; color: var(--soft); text-wrap: balance; }
 .speed-control { width: min(100%, 290px); }
 .speed-control label { display: flex; justify-content: center; align-items: baseline; gap: 9px; font-size: .84rem; color: var(--soft); }
 .speed-value { font: 600 1.1rem var(--serif); color: var(--gold); font-variant-numeric: tabular-nums; }
@@ -204,7 +204,6 @@ body[data-page='selection'] { min-height: 100dvh; background: linear-gradient(16
 .map-name { margin-top: 13px; color: #fff3da; font: 600 1.3rem/1.2 var(--serif); letter-spacing: .02em; transition: color .2s; }
 .map-card:hover .map-name { color: #ffe3a3; }
 .map-world { margin-top: 3px; font-size: .8rem; color: var(--soft); font-variant-numeric: tabular-nums; }
-.map-group { margin-top: 5px; font: 500 .76rem 'STIX Two Math', 'Cambria Math', 'Times New Roman', serif; letter-spacing: .02em; color: #ffe3a3c4; }
 
 @media (max-width: 1020px) {
   .gallery { grid-template-columns: minmax(0, 760px); gap: 34px; align-content: start; padding-top: calc(20px + env(safe-area-inset-top)); padding-bottom: calc(34px + env(safe-area-inset-bottom)); }
@@ -213,12 +212,12 @@ body[data-page='selection'] { min-height: 100dvh; background: linear-gradient(16
 }
 @media (max-width: 620px) {
   .maps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px; }
-  .emblem { width: 150px; } .cover h1 { font-size: 1.9rem; } .subtitle { font-size: .84rem; } .map-name { font-size: 1.12rem; margin-top: 9px; } .map-world { font-size: .74rem; } .map-group { font-size: .68rem; }
+  .emblem { width: 150px; } .cover h1 { font-size: 1.9rem; } .subtitle { font-size: .84rem; } .map-name { font-size: 1.12rem; margin-top: 9px; } .map-world { font-size: .74rem; }
 }
 /* A phone on its side: the worlds stay in sight beside the title. */
 @media (max-height: 560px) and (min-width: 621px) and (max-width: 1020px) {
   .gallery { grid-template-columns: minmax(190px, 28%) minmax(0, 1fr); gap: 24px; align-items: start; padding: 14px calc(18px + env(safe-area-inset-right)) 18px calc(18px + env(safe-area-inset-left)); }
   .cover { position: sticky; top: 14px; } .emblem { width: 92px; margin-bottom: 2px; } .cover h1 { font-size: 1.4rem; } .subtitle { font-size: .72rem; line-height: 1.55; margin: 6px 0 10px; }
   .speed-row { margin-top: 0; } .speed-ends { display: none; } .links { margin-top: 10px; gap: 6px; } .links .text-button { min-height: 36px; padding: 0 12px; font-size: .74rem; }
-  .maps { gap: 14px 14px; } .map-name { font-size: 1.02rem; margin-top: 7px; } .map-world, .map-group { font-size: .68rem; margin-top: 2px; }
+  .maps { gap: 14px 14px; } .map-name { font-size: 1.02rem; margin-top: 7px; } .map-world { font-size: .68rem; margin-top: 2px; }
 }
