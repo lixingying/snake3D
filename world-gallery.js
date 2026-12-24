@@ -25,11 +25,14 @@ function createSnakeTrack({ THREE, mapType, towards }) {
     // Both twisted surfaces need two laps to come home on the same side.
     mobius: () => parametric((u, v) => mobiusPoint(THREE, u, v), t => [2 * t, .5 + .13 * Math.sin(t * TAU * 5)], MOBIUS_HALF_THICKNESS),
     // One lap on the glass and one inside it, always with the back to the viewer.
+    // At the rim the glass turns inside out, and with it the side that can be
+    // seen: the snake winds half around the bottle to get there.
     klein: () => {
-      const point = (u, v) => kleinPoint(THREE, u, v), inside = u => Math.min(1 - 2e-4, Math.max(2e-4, u));
+      const RIM = .75, BEND = .18, point = (u, v) => kleinPoint(THREE, u, v), inside = u => Math.min(1 - 2e-4, Math.max(2e-4, u));
       return parametric(point, t => {
-        const lap = t < .5 ? 0 : 1, u = inside(2 * t - lap), facing = v => parametricNormal(THREE, point, u, v).dot(towards);
-        return [u, (Math.atan2(facing(.25) - facing(.75), facing(0) - facing(.5)) / TAU + lap * .5 + 2) % 1, 1 - 2 * lap];
+        const lap = t < .5 ? 0 : 1, u = inside(2 * t - lap), past = u > RIM, near = past ? Math.max(u, RIM + .003) : Math.min(u, RIM - .003); // No side faces anyone on the rim itself.
+        const facing = v => parametricNormal(THREE, point, near, v).dot(towards), seen = Math.atan2(facing(.25) - facing(.75), facing(0) - facing(.5)) / TAU + past * .5;
+        return [u, (seen + .5 * THREE.MathUtils.smoothstep(u, RIM - BEND, RIM + BEND) + lap * .5 + 2) % 1, 1 - 2 * lap];
       });
     },
     projective: () => {
@@ -49,7 +52,7 @@ function createSnakeTrack({ THREE, mapType, towards }) {
     return (lo + (s - far[lo]) / (far[hi] - far[lo])) / COUNT;
   }
   function frame(s) {
-    const here = place(when(s)), before = place(when(s - .004)).position, after = place(when(s + .004)).position;
+    const here = place(when(s)), before = place(when(s - .02)).position, after = place(when(s + .02)).position;
     return { ...here, forward: after.sub(before).normalize() };
   }
   return { length, frame };
@@ -84,7 +87,7 @@ function createWorldGallery({ THREE, holders, emblem = null, onIcons = () => {} 
   const EYE = new THREE.Vector3(2.94, 2.352, 4.62).normalize(), UP = new THREE.Vector3(0, 1, 0), FOV = 50, shows = [];
   // How much of its picture a world fills. Slender shapes may reach further than the full round one.
   const REACH = { sphere: .68, torus: .74, genus2: .87, mobius: .83, projective: .80, klein: .81 };
-  let opened = false;
+  let opened = false, moving = false, start = 0;
 
   // The distance and the shift that put a whole world in the middle of its picture.
   function framing(geometry, turn, reach) {
@@ -142,7 +145,7 @@ function createWorldGallery({ THREE, holders, emblem = null, onIcons = () => {} 
       show.hover += ((show.focus ? 1 : 0) - show.hover) * Math.min(1, dt * 6);
       const swing = reducedMotion ? 0 : .30 * Math.sin(now * .22 + mapType.length * 1.7);
       camera.position.copy(EYE).applyAxisAngle(UP, swing).multiplyScalar(distance * (1 - .06 * show.hover)).add(centre); camera.lookAt(centre);
-      if (!reducedMotion) snake.stroll(dt, 1 + 1.4 * show.hover);
+      if (!reducedMotion) snake.stroll(dt * start, 1 + 1.4 * show.hover);
       actors.update(now * 1000);
       near.length = 0; actors.spine.forEach((ring, i) => { if (i % 5 === 0) near.push({ position: ring.position, reach: .085 }); });
       const front = track.frame(snake.state.head.s + .12); near.push({ position: front.position.addScaledVector(front.normal, .045), reach: .10 });
@@ -162,14 +165,14 @@ function createWorldGallery({ THREE, holders, emblem = null, onIcons = () => {} 
     const camera = new THREE.PerspectiveCamera(28, 1, .1, 10); camera.position.set(0, 2.18, 1.38); camera.lookAt(0, .05, .03); camera.layers.enable(2);
     show.scene = scene; show.camera = camera;
     show.move = (now, dt) => {
-      if (!reducedMotion) snake.stroll(dt);
+      if (!reducedMotion) snake.stroll(dt * start);
       actors.update(now * 1000);
     };
   }
 
   function draw(show, now) {
     if (show.stage && show.sized !== size) { show.sized = size; show.stage.resize(size, size, ratio); }
-    show.move(now, Math.min(.05, Math.max(0, now - show.last))); show.last = now;
+    show.move(now, Math.min(.12, Math.max(0, now - show.last))); show.last = now;
     if (show.shadows) { renderer.shadowMap.needsUpdate = true; show.shadows = false; }
     renderer.render(show.scene, show.camera);
     present(show);
@@ -203,20 +206,26 @@ function createWorldGallery({ THREE, holders, emblem = null, onIcons = () => {} 
   (async () => {
     if (sign) await open(sign, () => buildEmblem(sign));
     onIcons(types => createWorldIcons({ THREE, renderer, models: createFoodModels(THREE), types }));
-    // Whatever is on the screen comes first.
-    for (const show of [...cards].sort((a, b) => b.visible - a.visible)) await open(show, () => buildWorld(show, show.mapType));
-    opened = true;
+    // Whatever is on the screen comes first. Building a world holds up the page for
+    // a moment, so the snakes set off together when the screen is complete.
+    for (const show of [...cards].sort((a, b) => b.visible - a.visible)) { moving ||= !show.visible; await open(show, () => buildWorld(show, show.mapType)); }
+    opened = moving = true;
   })();
 
-  /* ---------- Turns: every picture 24 times a second, fewer while the device is busy ---------- */
-  const RATE = 24;
-  let rate = RATE, turn = 0, owed = 0, last = null, usual = 1, slow = 0, smooth = 0, patience = 240;
+  /* ---------- Turns ---------- */
+  // Pictures a second: of each world, and of the emblem and the world under the pointer.
+  const PACES = [[30, 60], [20, 30], [15, 30], [10, 20]];
+  let level = 0, last = null, usual = 1 / 60, span = 0, wanted = 0, drawn = 0, calm = 0, patience = 3, trying = false;
+  // A device that cannot keep up gets fewer pictures, and more again after a calm
+  // while. It is judged by what it missed in two seconds, never by one late frame.
   function watchPace(elapsed) {
-    // Compared with the display's own pace: a calm 30 Hz screen is not slow.
-    usual = Math.min(usual * 1.002, elapsed);
-    if (elapsed > usual * 1.6) { slow++; smooth = 0; } else { slow = Math.max(0, slow - .1); smooth++; }
-    if (slow > 8 && rate > 9) { rate *= .62; slow = 0; patience *= 2; }
-    if (smooth > patience && rate < RATE) { rate = Math.min(RATE, rate / .62); smooth = 0; }
+    if ((span += elapsed) < 2) return;
+    const kept = drawn >= wanted * .8, before = level;
+    span = wanted = drawn = 0;
+    if (kept && trying) { trying = false; patience = 3; }
+    else if (kept && level && ++calm >= patience) { trying = true; level--; }
+    else if (!kept && level < PACES.length - 1) { if (trying) patience = Math.min(16, patience * 2); trying = false; level++; }
+    if (level !== before) { calm = 0; usual = 1 / 60; }
   }
   function animate(time) {
     requestAnimationFrame(animate);
@@ -225,12 +234,16 @@ function createWorldGallery({ THREE, holders, emblem = null, onIcons = () => {} 
     const ready = shows.filter(show => show.ready && show.visible);
     if (!ready.length || elapsed <= 0) return;
     if (reducedMotion) { for (const show of ready) if (now - show.last > 1 || show.focus !== show.hover > .5) draw(show, now); return; }
-    if (opened && elapsed < .4) watchPace(elapsed);
-    for (const show of ready) if (show.focus) draw(show, now);
-    const others = ready.filter(show => !show.focus), count = Math.min(others.length, Math.floor(owed += Math.min(.1, elapsed) * rate * others.length));
-    owed = Math.min(owed - count, 1);
-    for (let i = 0; i < count; i++) draw(others[(turn + i) % others.length], now);
-    if (others.length) turn = (turn + count) % others.length;
+    if (moving) start = Math.min(1, start + elapsed);
+    usual += (Math.min(1 / 30, elapsed) - usual) * .05;
+    // From one picture to the next it is always the same number of frames, or the snakes would jerk.
+    const [calmly, lively] = PACES[level], due = rate => show => now - show.last > 1 / rate - usual * .6;
+    const near = ready.filter(show => show.focus || show === sign), worlds = ready.filter(show => !near.includes(show));
+    // The worlds share the frames: half of them in this one, half in the next.
+    const share = Math.max(1, Math.ceil(worlds.length * usual * calmly - .3));
+    const turn = worlds.filter(due(calmly)).sort((a, b) => a.last - b.last).slice(0, share);
+    for (const show of [...near.filter(due(lively)), ...turn]) draw(show, now);
+    if (opened && elapsed < .4) { wanted += worlds.length * calmly * elapsed; drawn += turn.length; watchPace(elapsed); }
   }
   fit(); window.addEventListener('resize', fit);
   requestAnimationFrame(animate);
