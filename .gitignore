@@ -7,3 +7,6 @@
 
 # Local verification scripts
 /tests/
+
+# Rendered promo films; only their sources are kept here
+/trailer/*.mp4

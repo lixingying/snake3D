@@ -1,0 +1,6 @@
+out/
+stills/
+cache/
+__pycache__/
+*.wav
+*.npy
