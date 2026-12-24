@@ -1,5 +1,7 @@
 # Snake on Surfaces
 
+[Play online](https://www.xingyingli.com/snake3D/) · [中文说明](#中文说明)
+
 Snake on Surfaces is a browser game that turns the classic snake mechanic into a topology playground. Instead of moving on a flat rectangle, the snake lives on surfaces such as the sphere, torus, genus-2 surface, Mobius strip, projective plane, and Klein bottle.
 
 ![Snake on Surfaces screenshot](snake3D.jpg)
@@ -8,23 +10,27 @@ The goal is usually to form an Ouroboros: the snake closes into a loop. Differen
 
 ## Features
 
-- Six playable surfaces: sphere, torus, genus 2, Mobius strip, projective plane, and Klein bottle.
-- 3D surface view plus a local chart view, with pale purple dashed outlines showing the snake on the opposite local side.
+- Six playable surfaces, each a small world of its own: the Meadow (sphere), the Lagoon (torus), the Snowfield (genus 2), the Dunes (Mobius strip), the Crystal Grotto (projective plane, drawn as a cross-cap), and the Bottled Sea (Klein bottle, made of glass).
+- Two views side by side: the whole surface, and a local chart filmed by a camera above the snake's head. A fine line on the surface marks what this camera sees.
+- The snake can be seen through the surface when it is on the far side.
+- Four foods: a golden apple adds one segment and one point, a mushroom takes away up to three segments, an ice pop slows the snake down, and a green chili speeds it up.
 - Surface-specific loop detection.
 - Optional topology hints showing cuts and the current group calculation.
 - English and Chinese UI.
-- Desktop keyboard controls and mobile swipe controls.
+- Continuous movement with hold-to-steer keyboard and touch controls.
 - Mobile 3D gestures: one-finger rotate, two-finger pinch zoom.
 
 ## Play
 
-Open `index.html` in a browser and choose a surface.
+Play online at <https://www.xingyingli.com/snake3D/>, or open `index.html` in a browser, and choose a surface. The local copy needs an internet connection too, because the pages load Three.js from a CDN.
+
+The Classic / New version button on the home page switches between the original grid-based game and this continuous-movement version. Both versions are included; the original is in `classic/`.
 
 ## Controls
 
 Desktop:
 
-- Arrow keys or WASD: move the snake
+- Hold Left/Right or A/D: turn the snake; release to continue forward. Holding the mouse on the left/right half of the local chart, or on the arrow beside it, does the same
 - P or Space: pause
 - Drag the 3D view: rotate the surface
 - Mouse wheel: zoom
@@ -32,7 +38,7 @@ Desktop:
 
 Mobile:
 
-- Swipe on the chart area, or the horizontal touch band at the chart height: move the snake
+- Hold the left/right half of the chart or touch band: turn left/right
 - Drag the 3D view with one finger: rotate the surface
 - Pinch the 3D view with two fingers: zoom
 
@@ -41,28 +47,44 @@ Mobile:
 - Sphere: form any closed loop.
 - Torus: form a nontrivial loop.
 - Genus 2: form a nontrivial loop.
-- Projective plane: form a nontrivial loop.
+- Projective plane: use temporary portals to change local sides, then form a nontrivial loop on the original surface; teleportation adds no winding and leaves the surface intact.
 - Mobius strip: form a nontrivial loop without crossing the boundary.
 - Klein bottle: form a nontrivial loop.
 
+Any other loop does not count: the tail behind the bite falls off, and the game goes on.
+
 ## Customization
 
-Useful constants are near the top of `snake3d.html`.
+The rules and the looks are kept apart. Movement settings are in `continuous-snake.js`, with the way across the seams in `surface-navigation.js` and local coordinates in `surface-atlas.js`. The files below only change how the game looks; the page also runs without the `world-*.js` files, on plain surfaces.
 
-- Initial speed: `INITIAL_SPEED_MS`. Smaller values are faster.
-- Genus-2 default camera: `GENUS2_CAMERA_POSITION`.
-- Mobile camera zoom: `MOBILE_CAMERA_DISTANCE_SCALE`. Smaller values zoom in more on mobile.
-- Food counts: `INITIAL_FOODS`, `MIN_FOODS`, `MAX_FOODS`.
-- Food weights and colors: `FOOD_DEF`.
-- Projective-plane portals: `PROJECTIVE_PORTALS`. Start with one; every 5 seconds of active play, a 40% chance to spawn another, with at most two present. Each lasts 60 seconds, or until the tail clears it if still in use. Pausing stops the timer.
+| File | What it holds |
+|---|---|
+| `worlds.js` | Each world's colors, sky, light, ground, plants, and opening view |
+| `world-terrain.js`, `world-surface.js` | Noise, land and water, and the material of the surface |
+| `world-props.js` | Trees, houses, crystals, corals, and how they bend under the snake |
+| `world-stage.js` | Sky, stars, moon, light, snow, bubbles, and sparks |
+| `clay-actors.js` | The snake and the foods |
+| `surface-portals.js` | Portals |
+| `world-chart.js`, `chart-view.js` | The camera above the snake and the golden frame around its picture, and the flat chart used without them |
+| `surface-models.js` | Shapes of the surfaces, shared with the rules |
+| `world-gallery.js` | The worlds on the home page |
+| `style.css` | Interface of both pages |
 
-The index page previews can either use the built-in rotating 3D previews or custom images. To use a custom image, set `data-image` on a `.map-card` in `index.html`.
+- Initial speed: `INITIAL_SPEED_MS` in `snake3d.html`. Smaller values are faster.
+- Opening view of a surface: `view` in `worlds.js` (attitude in degrees, distance, and the width to keep in sight on narrow screens).
+- Camera above the snake: `lens` in `worlds.js` (its height, and how far the ground reaches from the head to the rim).
+- Frame of the local chart, a golden snake biting its tail: `createChartFrame` in `world-chart.js`. The stones on it: `gem` in `worlds.js`.
+- Snake length, radius, and turning speed: `initialLength`, `segmentLength`, `radius`, `turnRate`. Start with 4 segments; each growth food adds one segment (0.15 length units).
+- Projective-plane portals: `PROJECTIVE_PORTALS` in `snake3d.html`. Start with one; every 5 seconds of play, a 40% chance to spawn another, up to two. Each lasts 60 seconds and remains active until the tail teleports.
+- Food weights: `FOOD_DEF` in `snake3d.html`. Food colors: `FOOD_TINT` in `clay-actors.js`.
+
+The home page shows the living worlds. To show a picture instead, set `data-image` on a `.map-card` in `index.html`.
+
+The scripts in `trailer/source/` make the promo film: they render the worlds of the game frame by frame and write the music. The rendered videos are not kept in this repository.
 
 ## Repository
 
 GitHub: <https://github.com/lixingying/snake3D>
-
-You can play directly at <https://www.xingyingli.com/snake3D/index.html>.
 
 ## Rights, License, and Attribution
 
@@ -84,29 +106,35 @@ If you publish a modified version, please keep the project name and author attri
 
 # 蛇蛇教你学拓扑
 
+[在线试玩](https://www.xingyingli.com/snake3D/)
+
 Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏览器游戏。蛇不再生活在普通平面上，而是在球面、环面、双孔曲面、莫比乌斯带、射影平面、克莱因瓶等曲面上移动。
 
 游戏目标通常是形成 衔尾蛇，也就是蛇首尾相接形成闭合环路。不同曲面有不同的胜利条件，因此玩家可以在游戏中直观看到基本群、边粘合、cut 和非平凡环路等概念。
 
 ## 功能
 
-- 六张曲面地图：球面、环面、双孔曲面、莫比乌斯带、射影平面、克莱因瓶。
-- 3D 曲面视图和局部地图视图，以淡紫色虚线显示另一局部侧的蛇。
+- 六张曲面地图，每张是一个小世界：草甸（球面）、环礁（环面）、雪原（双孔曲面）、沙丘（莫比乌斯带）、晶洞（射影平面，画成交叉帽）、瓶中海（克莱因瓶，玻璃做的）。
+- 左侧是整个 3D 曲面，右侧的局部地图由蛇头上方的镜头实时拍摄。曲面上的细线标出镜头拍到的范围。
+- 蛇走到曲面背面时，可以透过曲面看到它的轮廓。
+- 四种食物：金苹果让蛇长一节、得一分，蘑菇最多减三节，冰棍让蛇变慢，青辣椒让蛇变快。
 - 针对不同曲面的环路判定。
 - 可选拓扑提示：显示 cut 和当前群计算。
 - 英文和中文界面。
-- 支持桌面键盘控制和手机滑动控制。
+- 连续自由移动，支持键盘和触屏按住转向。
 - 手机端 3D 手势：单指旋转，双指捏合缩放。
 
 ## 运行
 
-用浏览器打开 `index.html`，然后选择曲面即可。
+在线试玩：<https://www.xingyingli.com/snake3D/>。也可以用浏览器打开本地的 `index.html`，然后选择曲面。本地打开同样需要联网，因为页面从 CDN 加载 Three.js。
+
+首页的“原版 / 新版”按钮可切换格子移动的原版与连续移动的新版。本分支同时包含两个版本，原版位于 `classic/`。
 
 ## 操作
 
 桌面端：
 
-- 方向键或 WASD：控制蛇移动
+- 按住左/右方向键或 A/D：持续转向；松开后继续向前。用鼠标按住局部地图的左/右半边或两侧的箭头也可以
 - P 或空格：暂停
 - 拖拽 3D 视图：旋转曲面
 - 鼠标滚轮：缩放
@@ -114,7 +142,7 @@ Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏�
 
 手机端：
 
-- 在局部地图上滑动，或在局部地图同一高度的横向触控区域滑动：控制蛇移动
+- 按住局部地图或触控区域的左/右半边：向左/右转向
 - 在 3D 视图单指拖拽：旋转曲面
 - 在 3D 视图双指捏合：缩放
 
@@ -123,28 +151,44 @@ Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏�
 - 球面：形成任意闭合环路。
 - 环面：形成非平凡环路。
 - 双孔曲面：形成非平凡环路。
-- 射影平面：形成非平凡环路。
+- 射影平面：通过限时传送点切换局部侧，再形成原曲面上的非平凡环路；传送不增加绕行，曲面保持完整。
 - 莫比乌斯带：形成不跨边界的非平凡环路。
 - 克莱因瓶：形成非平凡环路。
 
+其他环路不算赢：咬住处后面的尾巴会断掉，游戏继续。
+
 ## 自定义参数
 
-常用参数在 `snake3d.html` 前部。
+规则和画面是分开的。运动参数在 `continuous-snake.js` 中，蛇怎样穿过接缝在 `surface-navigation.js` 中，局部坐标在 `surface-atlas.js` 中。下面这些文件只影响画面；没有 `world-*.js` 时页面也能玩，只是曲面变成素色。
 
-- 初始速度：`INITIAL_SPEED_MS`。数值越小，蛇越快。
-- 双孔曲面默认相机：`GENUS2_CAMERA_POSITION`。
-- 手机端相机距离：`MOBILE_CAMERA_DISTANCE_SCALE`。数值越小，手机端越放大。
-- 食物数量：`INITIAL_FOODS`、`MIN_FOODS`、`MAX_FOODS`。
-- 食物权重和颜色：`FOOD_DEF`。
-- 射影平面传送口：`PROJECTIVE_PORTALS`。开局一个；每游玩 5 秒，有 40% 概率生成一个，同时最多两个。持续 60 秒；若蛇身仍在通过，则保留到蛇尾通过。暂停时停止计时。
+| 文件 | 内容 |
+|---|---|
+| `worlds.js` | 每个世界的配色、天空、光照、地面、植被和开场视角 |
+| `world-terrain.js`、`world-surface.js` | 噪声、陆地和水面、曲面的材质 |
+| `world-props.js` | 树、房子、水晶、珊瑚，以及蛇经过时它们怎么弯下去 |
+| `world-stage.js` | 天空、星星、月亮、光照、雪花、气泡和火花 |
+| `clay-actors.js` | 蛇和食物 |
+| `surface-portals.js` | 传送门 |
+| `world-chart.js`、`chart-view.js` | 蛇头上方的镜头和画面外的金色边框，以及没有它们时使用的平面局部地图 |
+| `surface-models.js` | 各曲面的形状，规则也用它 |
+| `world-gallery.js` | 首页上的六个世界 |
+| `style.css` | 两个页面的界面 |
 
-首页预览可以使用内置的旋转 3D 预览，也可以换成自己的图片。要换图，在 `index.html` 的 `.map-card` 上填写 `data-image`。
+- 初始速度：`snake3d.html` 中的 `INITIAL_SPEED_MS`。数值越小，蛇越快。
+- 每个曲面的开场视角：`worlds.js` 中的 `view`（姿态角度、距离，以及窄屏上要保证看到的宽度）。
+- 蛇头上方的镜头：`worlds.js` 中的 `lens`（高度，以及从蛇头到画面边缘能看到多远的地面）。
+- 局部地图的边框是一条咬住自己尾巴的金蛇：`world-chart.js` 中的 `createChartFrame`。上面的宝石颜色：`worlds.js` 中的 `gem`。
+- 蛇的长度、粗细和转向速度：`initialLength`、`segmentLength`、`radius`、`turnRate`。初始 4 节，每个增长食物增加 1 节，每节长度为 0.15。
+- 射影平面传送点：`snake3d.html` 中的 `PROJECTIVE_PORTALS`。开局一个，游玩时每 5 秒有 40% 概率新增，同时最多两个；持续 60 秒，蛇身尚在传送时等蛇尾通过再消失。
+- 食物权重：`snake3d.html` 中的 `FOOD_DEF`。食物颜色：`clay-actors.js` 中的 `FOOD_TINT`。
+
+首页直接显示六个活动的小世界。想换成自己的图片，在 `index.html` 的 `.map-card` 上填写 `data-image`。
+
+`trailer/source/` 里是宣传片的制作脚本：逐帧渲染游戏里的世界，并生成配乐。渲染出的视频不放在仓库里。
 
 ## 代码仓库
 
-GitHub: <https://github.com/lixingying/snake3D>
-
-你可以在 <https://www.xingyingli.com/snake3D/index.html> 直接游玩。
+GitHub：<https://github.com/lixingying/snake3D>
 
 ## 权利、许可证与署名
 
