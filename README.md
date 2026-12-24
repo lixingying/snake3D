@@ -1,5 +1,7 @@
 # Snake on Surfaces
 
+[Play online](https://www.xingyingli.com/snake3D/) · [中文说明](#中文说明)
+
 Snake on Surfaces is a browser game that turns the classic snake mechanic into a topology playground. Instead of moving on a flat rectangle, the snake lives on surfaces such as the sphere, torus, genus-2 surface, Mobius strip, projective plane, and Klein bottle.
 
 ![Snake on Surfaces screenshot](snake3D.jpg)
@@ -11,6 +13,7 @@ The goal is usually to form an Ouroboros: the snake closes into a loop. Differen
 - Six playable surfaces, each a small world of its own: the Meadow (sphere), the Lagoon (torus), the Snowfield (genus 2), the Dunes (Mobius strip), the Crystal Grotto (projective plane, drawn as a cross-cap), and the Bottled Sea (Klein bottle, made of glass).
 - Two views side by side: the whole surface, and a local chart filmed by a camera above the snake's head. A fine line on the surface marks what this camera sees.
 - The snake can be seen through the surface when it is on the far side.
+- Four foods: a golden apple adds one segment and one point, a mushroom takes away up to three segments, an ice pop slows the snake down, and a green chili speeds it up.
 - Surface-specific loop detection.
 - Optional topology hints showing cuts and the current group calculation.
 - English and Chinese UI.
@@ -19,13 +22,15 @@ The goal is usually to form an Ouroboros: the snake closes into a loop. Differen
 
 ## Play
 
-Open `index.html` in a browser and choose a surface. The Classic / New version button switches between the original grid-based game and this continuous-movement version. Both versions are included; the original is in `classic/`.
+Play online at <https://www.xingyingli.com/snake3D/>, or open `index.html` in a browser, and choose a surface. The local copy needs an internet connection too, because the pages load Three.js from a CDN.
+
+The Classic / New version button on the home page switches between the original grid-based game and this continuous-movement version. Both versions are included; the original is in `classic/`.
 
 ## Controls
 
 Desktop:
 
-- Hold Left/Right or A/D: turn the snake; release to continue forward
+- Hold Left/Right or A/D: turn the snake; release to continue forward. Holding the mouse on the left/right half of the local chart, or on the arrow beside it, does the same
 - P or Space: pause
 - Drag the 3D view: rotate the surface
 - Mouse wheel: zoom
@@ -46,9 +51,11 @@ Mobile:
 - Mobius strip: form a nontrivial loop without crossing the boundary.
 - Klein bottle: form a nontrivial loop.
 
+Any other loop does not count: the tail behind the bite falls off, and the game goes on.
+
 ## Customization
 
-The rules and the looks are kept apart. Movement settings are in `continuous-snake.js`, with local coordinates in `surface-atlas.js`. The files below only change how the game looks; the page also runs without the `world-*.js` files, on plain surfaces.
+The rules and the looks are kept apart. Movement settings are in `continuous-snake.js`, with the way across the seams in `surface-navigation.js` and local coordinates in `surface-atlas.js`. The files below only change how the game looks; the page also runs without the `world-*.js` files, on plain surfaces.
 
 | File | What it holds |
 |---|---|
@@ -72,6 +79,8 @@ The rules and the looks are kept apart. Movement settings are in `continuous-sna
 - Food weights: `FOOD_DEF` in `snake3d.html`. Food colors: `FOOD_TINT` in `clay-actors.js`.
 
 The home page shows the living worlds. To show a picture instead, set `data-image` on a `.map-card` in `index.html`.
+
+The scripts in `trailer/source/` make the promo film: they render the worlds of the game frame by frame and write the music. The rendered videos are not kept in this repository.
 
 ## Repository
 
@@ -97,6 +106,8 @@ If you publish a modified version, please keep the project name and author attri
 
 # 蛇蛇教你学拓扑
 
+[在线试玩](https://www.xingyingli.com/snake3D/)
+
 Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏览器游戏。蛇不再生活在普通平面上，而是在球面、环面、双孔曲面、莫比乌斯带、射影平面、克莱因瓶等曲面上移动。
 
 游戏目标通常是形成 衔尾蛇，也就是蛇首尾相接形成闭合环路。不同曲面有不同的胜利条件，因此玩家可以在游戏中直观看到基本群、边粘合、cut 和非平凡环路等概念。
@@ -106,6 +117,7 @@ Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏�
 - 六张曲面地图，每张是一个小世界：草甸（球面）、环礁（环面）、雪原（双孔曲面）、沙丘（莫比乌斯带）、晶洞（射影平面，画成交叉帽）、瓶中海（克莱因瓶，玻璃做的）。
 - 左侧是整个 3D 曲面，右侧的局部地图由蛇头上方的镜头实时拍摄。曲面上的细线标出镜头拍到的范围。
 - 蛇走到曲面背面时，可以透过曲面看到它的轮廓。
+- 四种食物：金苹果让蛇长一节、得一分，蘑菇最多减三节，冰棍让蛇变慢，青辣椒让蛇变快。
 - 针对不同曲面的环路判定。
 - 可选拓扑提示：显示 cut 和当前群计算。
 - 英文和中文界面。
@@ -114,13 +126,15 @@ Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏�
 
 ## 运行
 
-用浏览器打开 `index.html`，然后选择曲面即可。首页的“原版 / 新版”按钮可切换格子移动的原版与连续移动的新版。本分支同时包含两个版本，原版位于 `classic/`。
+在线试玩：<https://www.xingyingli.com/snake3D/>。也可以用浏览器打开本地的 `index.html`，然后选择曲面。本地打开同样需要联网，因为页面从 CDN 加载 Three.js。
+
+首页的“原版 / 新版”按钮可切换格子移动的原版与连续移动的新版。本分支同时包含两个版本，原版位于 `classic/`。
 
 ## 操作
 
 桌面端：
 
-- 按住左/右方向键或 A/D：持续转向；松开后继续向前
+- 按住左/右方向键或 A/D：持续转向；松开后继续向前。用鼠标按住局部地图的左/右半边或两侧的箭头也可以
 - P 或空格：暂停
 - 拖拽 3D 视图：旋转曲面
 - 鼠标滚轮：缩放
@@ -141,9 +155,11 @@ Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏�
 - 莫比乌斯带：形成不跨边界的非平凡环路。
 - 克莱因瓶：形成非平凡环路。
 
+其他环路不算赢：咬住处后面的尾巴会断掉，游戏继续。
+
 ## 自定义参数
 
-规则和画面是分开的。运动参数在 `continuous-snake.js` 中，局部坐标在 `surface-atlas.js` 中。下面这些文件只影响画面；没有 `world-*.js` 时页面也能玩，只是曲面变成素色。
+规则和画面是分开的。运动参数在 `continuous-snake.js` 中，蛇怎样穿过接缝在 `surface-navigation.js` 中，局部坐标在 `surface-atlas.js` 中。下面这些文件只影响画面；没有 `world-*.js` 时页面也能玩，只是曲面变成素色。
 
 | 文件 | 内容 |
 |---|---|
@@ -167,6 +183,12 @@ Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏�
 - 食物权重：`snake3d.html` 中的 `FOOD_DEF`。食物颜色：`clay-actors.js` 中的 `FOOD_TINT`。
 
 首页直接显示六个活动的小世界。想换成自己的图片，在 `index.html` 的 `.map-card` 上填写 `data-image`。
+
+`trailer/source/` 里是宣传片的制作脚本：逐帧渲染游戏里的世界，并生成配乐。渲染出的视频不放在仓库里。
+
+## 代码仓库
+
+GitHub：<https://github.com/lixingying/snake3D>
 
 ## 权利、许可证与署名
 
