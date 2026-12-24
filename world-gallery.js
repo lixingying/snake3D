@@ -85,8 +85,9 @@ function createWorldGallery({ THREE, holders, emblem = null, onIcons = () => {} 
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.setClearColor(0x000000, 0);
   if (renderer.debug) renderer.debug.checkShaderErrors = false;
   const EYE = new THREE.Vector3(2.94, 2.352, 4.62).normalize(), UP = new THREE.Vector3(0, 1, 0), FOV = 50, shows = [];
-  // How much of its picture a world fills. Slender shapes may reach further than the full round one.
-  const REACH = { sphere: .68, torus: .74, genus2: .87, mobius: .83, projective: .80, klein: .81 };
+  // How much of its picture a world fills. Slender shapes may reach further than the full round one,
+  // as long as the trees at their rim stay in the picture too, wherever the camera swings.
+  const REACH = { sphere: .68, torus: .74, genus2: .79, mobius: .83, projective: .80, klein: .81 };
   let opened = false, moving = false, start = 0;
 
   // The distance and the shift that put a whole world in the middle of its picture.
@@ -144,7 +145,7 @@ function createWorldGallery({ THREE, holders, emblem = null, onIcons = () => {} 
     show.move = (now, dt) => {
       show.hover += ((show.focus ? 1 : 0) - show.hover) * Math.min(1, dt * 6);
       const swing = reducedMotion ? 0 : .30 * Math.sin(now * .22 + mapType.length * 1.7);
-      camera.position.copy(EYE).applyAxisAngle(UP, swing).multiplyScalar(distance * (1 - .06 * show.hover)).add(centre); camera.lookAt(centre);
+      camera.position.copy(EYE).applyAxisAngle(UP, swing).multiplyScalar(distance).add(centre); camera.lookAt(centre);
       if (!reducedMotion) snake.stroll(dt * start, 1 + 1.4 * show.hover);
       actors.update(now * 1000);
       near.length = 0; actors.spine.forEach((ring, i) => { if (i % 5 === 0) near.push({ position: ring.position, reach: .085 }); });
@@ -233,7 +234,7 @@ function createWorldGallery({ THREE, holders, emblem = null, onIcons = () => {} 
     last = now;
     const ready = shows.filter(show => show.ready && show.visible);
     if (!ready.length || elapsed <= 0) return;
-    if (reducedMotion) { for (const show of ready) if (now - show.last > 1 || show.focus !== show.hover > .5) draw(show, now); return; }
+    if (reducedMotion) { for (const show of ready) if (now - show.last > 1) draw(show, now); return; }
     if (moving) start = Math.min(1, start + elapsed);
     usual += (Math.min(1 / 30, elapsed) - usual) * .05;
     // From one picture to the next it is always the same number of frames, or the snakes would jerk.
