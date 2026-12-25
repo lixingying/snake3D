@@ -1,4 +1,4 @@
-// What the second, third and fourth cover share: a snake that lies on something and raises its neck, and sheets as large as the picture.
+// What the second cover and those after it share: a snake that lies on something and raises its neck, and sheets as large as the picture.
 import { THREE, W, H, V, clamp, smooth, rad, createRunner, trackFrom } from '../kit.js';
 // A colour as light, written for a shader.
 export const light = c => `vec3(${new THREE.Color(c).toArray().map(x => x.toFixed(4)).join(', ')})`;
