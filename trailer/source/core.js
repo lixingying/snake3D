@@ -148,7 +148,7 @@ if (!Q.has('idle')) (async () => {
       for (const [i, s] of Q.get('stills').split(',').entries()) {
         const n = Math.round(Number(s) * FPS);
         for (let k = shot.at ?? 0; k < n; k++) shot.advance(k / FPS); shot.at = n; expose(shot, n, { moments, lens, shutter: shot.shutter });
-        await post(`/still?name=${Q.get('sheet') || name}-${String(i).padStart(2, '0')}.jpg&size=${W}x${H}`, read().slice());
+        await post(`/still?name=${Q.get('sheet') || name}-${String(i).padStart(2, '0')}.${Q.get('as') || 'jpg'}&size=${W}x${H}`, read().slice());
       }
     } else {
       const from = Math.round(number('from', 0) * FPS), to = Math.min(total, Math.round(number('to', 1e6) * FPS));
