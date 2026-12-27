@@ -9,13 +9,15 @@
 
 结果是 `out/small/film.mp4` 或 `out/full/film.mp4`。已经渲染好的镜头会跳过；改了某个镜头，先删掉它在 `out/` 里的文件再运行。
 
+英文版在命令后面加 `en`：`./build.sh small en` 或 `./build.sh en`，结果是同一处的 `film-en.mp4`。它和中文版共用镜头、配乐和剪辑，只重画字幕，再用游戏的英文界面重录两段实机画面，所以中文版渲染过以后，英文版会快很多，另外再占约 7 GB 空间。
+
 封面单独出图：运行 `./cover.sh`，不到一分钟，结果是 `out/cover.jpg`、`out/cover-2.jpg`、`out/cover-3.jpg`、`out/cover-4.jpg` 和 `out/cover-6.jpg`（都是 1920×1080）。第四张和第六张还有 4:3 的 `out/cover-4-4x3.jpg` 和 `out/cover-6-4x3.jpg`（1920×1440），是重新取景的，不是裁出来的。
 
 游戏图标也在这里出图：运行 `./icon.sh`，几秒钟，结果是 `out/icon/` 里从 1024 到 16 像素的七个尺寸。仓库里只放最大的一张，就是 `icon/icon-1024.png`。
 
 | 想改什么 | 看哪个文件 |
 | --- | --- |
-| 字幕的文字和时间 | `titles.js` 里的 `FILM` 列表 |
+| 字幕的文字和时间 | `titles.js` 里的 `CHINESE` 和 `ENGLISH` 两个列表 |
 | 镜头 | `shots/`：`opening` 开场，`worlds` 六个世界，`rule` 规则，`climax` 六连闭环，`night` 片名和片尾 |
 | 实机画面的选段和取景 | `play.mjs` 录制，`pilot.js` 操作按键，`gamecut.py` 取景 |
 | 配乐和音效 | `music/score.py` 是乐谱，`music/synth.py` 是乐器 |
@@ -28,4 +30,4 @@
 | 游戏图标（蛇在环礁上盘成一圈） | `shots/icon.js`：`POSES` 是取景、蛇身的路线、蛇头的位置和大小（`size`，越大头越大），`ring` 是选定的姿势，`tiny` 是 48 像素以下用的简化图，`pool` 是没有选用的另一种姿势（`./icon.sh pool`）；`SUNK` 是沉到水下的碎陆地。尺寸和圆角在 `icon.py` |
 | 第二到第四张封面和图标里蛇的画法 | `shots/cover-parts.js` |
 
-需要 macOS、Google Chrome、Node 20.11 以上、ffmpeg、Python 3（numpy 和 Pillow），以及字体 Noto Serif CJK SC（第六张封面的字体 Iowan Old Style 是 macOS 自带的）。渲染时要联网，因为游戏从网上加载 Three.js。
+需要 macOS、Google Chrome、Node 20.11 以上、ffmpeg、Python 3（numpy 和 Pillow），以及字体 Noto Serif CJK SC（英文版和第六张封面的字体 Iowan Old Style 是 macOS 自带的）。渲染时要联网，因为游戏从网上加载 Three.js。

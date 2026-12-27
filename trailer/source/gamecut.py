@@ -1,9 +1,9 @@
-"""gamecut.py SIZE OUTDIR: frames the two recordings of real play. The view glides without steps, because every frame is cut at fractions of a pixel."""
+"""gamecut.py SIZE OUTDIR [en]: frames the two recordings of real play, or those with the English page. The view glides without steps, because every frame is cut at fractions of a pixel."""
 import subprocess, sys
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
-W, H = map(int, sys.argv[1].split('x')); out = sys.argv[2]
+W, H = map(int, sys.argv[1].split('x')); out = sys.argv[2]; lang = '-en' if sys.argv[3:] == ['en'] else ''
 smoother = lambda x: (lambda x: x * x * x * (x * (6 * x - 15) + 10))(min(1, max(0, x)))
 ramp = lambda t, a, b: (t - a) / (b - a)
 mix = lambda a, b, k: a + (b - a) * k
@@ -34,4 +34,4 @@ def cut(name, view, count):
             for data in pool.map(one, batch): write.stdin.write(data)
     write.stdin.close(); write.wait(); read.stdout.close(); read.terminate(); print(name, 'done')
 if __name__ == '__main__':
-    cut('gameA', view_a, 330); cut('gameB', view_b, 150)
+    cut('gameA' + lang, view_a, 330); cut('gameB' + lang, view_b, 150)
