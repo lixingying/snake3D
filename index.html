@@ -26,6 +26,7 @@ Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE.
       <div class="speed-ends"><span data-i18n="slow">slow</span><span data-i18n="fast">fast</span></div>
     </div>
     <nav class="links">
+      <button class="text-button sound-button silent" id="soundButton" hidden><svg viewBox="0 0 24 24"><path d="M4 9.6v4.8h3.3l4.7 4V5.6l-4.7 4z"/><path class="when-heard" d="M15.3 9.3a3.9 3.9 0 0 1 0 5.4M17.8 6.7a7.5 7.5 0 0 1 0 10.6"/><path class="when-silent" d="m15.7 9.3 5.4 5.4M21.1 9.3l-5.4 5.4"/></svg></button>
       <button class="text-button lang-toggle" id="langToggle">中文</button>
       <a class="text-button" id="versionToggle" href="classic/index.html" data-i18n="classicVersion">Classic</a>
       <a class="text-button" href="https://github.com/lixingying/snake3D" target="_blank" rel="noopener noreferrer" data-i18n="source">Source Code on GitHub</a>
@@ -74,6 +75,7 @@ Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE.
 <script src="world-stage.js"></script>
 <script src="world-chart.js"></script>
 <script src="world-gallery.js"></script>
+<script src="world-sound.js"></script>
 <script>
 const I18N = {
   en: {
@@ -93,6 +95,8 @@ const I18N = {
     slow: 'slow',
     fast: 'fast',
     best: 'Best',
+    mute: 'Mute',
+    unmute: 'Turn the sound on',
   },
   zh: {
     title: '蛇蛇教你学拓扑 — 选择地图',
@@ -110,7 +114,9 @@ const I18N = {
     speedLabel: '初始速度',
     slow: '慢',
     fast: '快',
-    best: '最高分',
+    best: '纪录',
+    mute: '静音',
+    unmute: '打开声音',
   },
 };
 function getDeviceDefaultLang() {
@@ -130,6 +136,7 @@ if (!I18N[lang]) lang = getDeviceDefaultLang();
 const speedSlider = document.getElementById('speedSlider');
 const speedValue = document.getElementById('speedValue');
 const SLIDER_MIN = 40, SLIDER_MAX = 260;
+const sound = window.createWorldSound?.({ mapType: 'home', onChange: showSound });
 
 function applyLanguage() {
   const dict = I18N[lang];
@@ -140,10 +147,10 @@ function applyLanguage() {
     el.textContent = dict[el.dataset.i18n];
   });
   document.querySelectorAll('.map-card').forEach(link => {
-    const best = parseInt(localStorage.getItem('snake3dBest_' + link.dataset.map) || '0', 10);
+    const best = parseInt(localStorage.getItem('snake3dLongest_' + link.dataset.map) || '0', 10);
     link.querySelector('.map-world').textContent = WORLDS[link.dataset.map].name[lang] + (best > 0 ? ' · ' + dict.best + ' ' + best : '');
   });
-  updateLinks();
+  updateLinks(); showSound();
 }
 
 // The speed is kept in milliseconds per step, the unit the classic version uses.
@@ -163,6 +170,17 @@ document.getElementById('langToggle').addEventListener('click', () => {
   applyLanguage(); drawStars();
 });
 speedSlider.addEventListener('input', updateLinks);
+
+// One button for the sound of all worlds. It shows what can be heard, and not every browser lets a page sound before it is touched. As pressing the
+// button is such a touch, a click goes by what was shown when it was pressed.
+const soundButton = document.getElementById('soundButton'); let wasSilent = null;
+function showSound() {
+  if (!sound) return;
+  const name = I18N[lang][sound.silent ? 'unmute' : 'mute'];
+  soundButton.hidden = false; soundButton.classList.toggle('silent', sound.silent); soundButton.title = name; soundButton.setAttribute('aria-label', name);
+}
+for (const type of ['pointerdown', 'keydown']) soundButton.addEventListener(type, () => { wasSilent = sound.silent; });
+soundButton.addEventListener('click', () => { sound.turn(wasSilent ?? sound.silent); wasSilent = null; });
 
 const savedSpeed = pageParams.get('speed') ?? localStorage.getItem('snake3dSpeed');
 if (savedSpeed != null) {

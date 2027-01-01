@@ -37,7 +37,7 @@ Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE.
     </div>
   </div>
   <div class="tally">
-    <div class="tally-now"><i class="food-icon" id="scoreIcon"></i><span id="score">0</span></div>
+    <div class="tally-now"><small id="scoreLabel">Length</small><span id="score">0</span></div>
     <div class="tally-best"><span id="bestLabel">Best</span> <span id="best">0</span></div>
   </div>
   <div class="msg-area" id="msg" role="status"></div>
@@ -98,7 +98,7 @@ Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE.
 <script src="surface-navigation.js"></script>
 <script src="surface-atlas.js"></script>
 <script src="continuous-snake.js"></script>
-<!-- Looks. The world-*.js files are optional: without them the page still plays, on a plain surface. -->
+<!-- Looks and sound. The world-*.js files are optional: without them the page still plays, on a plain surface and in silence. -->
 <script src="world-terrain.js"></script>
 <script src="worlds.js"></script>
 <script src="clay-actors.js"></script>
@@ -108,6 +108,7 @@ Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE.
 <script src="world-chart.js"></script>
 <script src="surface-portals.js"></script>
 <script src="chart-view.js"></script>
+<script src="world-sound.js"></script>
 <script type="module">
 import * as THREE from 'three';
 
@@ -156,7 +157,7 @@ const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').mat
 const TEXT = {
   en: {
     appTitle: 'Snake on Surfaces',
-    score: 'Score',
+    score: 'Length',
     best: 'Best',
     goal: 'Goal',
     restart: 'Restart',
@@ -227,8 +228,8 @@ const TEXT = {
   },
   zh: {
     appTitle: '蛇蛇教你学拓扑',
-    score: '分数',
-    best: '最高分',
+    score: '蛇长',
+    best: '纪录',
     goal: '目标',
     restart: '重新开始',
     pause: '暂停',
@@ -336,7 +337,7 @@ function setText(id, text) { setProperty(id, 'textContent', text); }
 
 function applyStaticText() {
   document.title = tr('surface')[MAP_TYPE] + ' · ' + tr('appTitle');
-  const names = { goalLabel: 'goal', bestLabel: 'best', restartLabel: 'restart', resetLabel: 'resetCamera', pausedText: 'paused', resumeHint: 'resumeHint',
+  const names = { goalLabel: 'goal', scoreLabel: 'score', bestLabel: 'best', restartLabel: 'restart', resetLabel: 'resetCamera', pausedText: 'paused', resumeHint: 'resumeHint',
     growLabel: 'grow', slowLabel: 'slow', shrinkLabel: 'shrink', speedUpLabel: 'speedUp', portalLabel: 'portal', tipText: 'tip', mapTitle: 'localMap',
     againBtn: 'playAgain', otherWorldLink: 'otherWorld', winTitle: 'victory', winScoreLabel: 'score', winBestLabel: 'best',
     pi1Title: 'pi1Title', pi1RelLabel: 'pi1Rel', pi1StepLabel: 'pi1Step', pi1CutLabel: 'pi1Cut', pi1DetLabel: 'pi1Det',
@@ -958,6 +959,7 @@ const looks = { THREE, renderer, scene, parent: surfaceGroup, mapType: MAP_TYPE,
 const stage = world && window.createWorldStage?.(looks);
 const ground = world && createWorldSurface(looks);
 const scenery = world && window.createWorldProps?.({ ...looks, geometry: ground.geometry });
+const sound = window.createWorldSound?.({ mapType: MAP_TYPE });
 let torusMaterial = null;
 if (!ground) {
   torusMaterial = new THREE.MeshStandardMaterial({ color: 0x77bca9, roughness: .8, side: THREE.DoubleSide });
@@ -1247,19 +1249,17 @@ function handleContinuousEvent(event) {
     }
     return;
   }
-  if (event.type === 'grow') {
-    if (event.score > best) {
-      best = event.score;
-      localStorage.setItem('snake3dBest_' + MAP_TYPE, best);
-    }
-    addMsg(tr('grew'), 'good');
-  } else if (event.type === 'shrink') addMsg(tr('shortened'), 'warn');
+  sound?.happen(event);
+  if (event.type === 'grow') addMsg(tr('grew'), 'good');
+  else if (event.type === 'shrink') addMsg(tr('shortened'), 'warn');
   else if (event.type === 'slow') addMsg(tr('slowed'), 'good');
   else if (event.type === 'speedUp') addMsg(tr('spedUp'), 'warn');
   else if (event.type === 'portal') addMsg(tr('passedPortal'), 'good');
   else if (event.type === 'cut') addMsg(event.info.failLabel || tr('failTrivial'), 'warn');
   else if (event.type === 'win') {
     clearMsgTimer(); setMsg('');
+    best = Math.max(best, continuousGame.state().score);
+    localStorage.setItem(BEST_KEY, best);
     showWin(event.info.winText || tr('winNontrivial', { label: event.info.label }));
   }
 }
@@ -2180,6 +2180,8 @@ let foods = [];
 /* ===========================
    GAME STATE
    =========================== */
+// The longest ring on this map. The classic version counts points, under snake3dBest_.
+const BEST_KEY = 'snake3dLongest_' + MAP_TYPE;
 let score, speed, best, running, paused;
 let msgTimer = null;
 let topologyHintsVisible = false;
@@ -2321,7 +2323,7 @@ function init() {
   applyStaticText();
   clearMsgTimer(); clearSteering(); hideWin(); pi1LastStep = null;
   chartView.reset(); overhead?.reset();
-  best = parseInt(localStorage.getItem('snake3dBest_' + MAP_TYPE) || '0');
+  best = parseInt(localStorage.getItem(BEST_KEY) || '0');
   const start = MAP_TYPE === 'sphere' ? navigation.seed(0.52, 0.52, 'F')
     : MAP_TYPE === 'genus2' ? navigation.seed(0.5, 0.5, genus2StartFaceKey())
     : MAP_TYPE === 'torus' ? navigation.seed(0.12, 0.23)
@@ -2389,9 +2391,7 @@ if (!overhead) setProperty('map-panel', 'className', 'flat');
 else {
   mapCanvas.before(createChartFrame({ THREE, renderer, mapType: MAP_TYPE }));
   const icons = createWorldIcons({ THREE, renderer, models: createFoodModels(THREE), types: Object.keys(FOOD_DEF) });
-  for (const [id, type] of [['scoreIcon', 'grow'], ...Object.keys(FOOD_DEF).map(type => [type + 'Icon', type])]) {
-    document.getElementById(id).style.backgroundImage = 'url(' + icons[type].toDataURL() + ')';
-  }
+  for (const type of Object.keys(FOOD_DEF)) document.getElementById(type + 'Icon').style.backgroundImage = 'url(' + icons[type].toDataURL() + ')';
 }
 function drawMiniMap(now = 0) { chartView.update(continuousGame.state(), now); }
 
@@ -2416,6 +2416,7 @@ function render(now = performance.now()) {
     inView: overhead && (item => overhead.shows(item.anchor, item.position, item.normal)) });
   updatePi1Panel();
   updateUI();
+  sound?.follow(state);
   renderer.render(scene, camera);
   if (overhead) {
     const { left, top, width: size } = mapCanvas.getBoundingClientRect();
@@ -2427,7 +2428,7 @@ function render(now = performance.now()) {
 let lastRenderTime = null;
 layoutView();
 init();
-if (urlParams.get('debug') === '1') window.snakeDebug = { game: continuousGame, navigation, atlas, chartView, clayActors, portalActors, overhead, surfacePoint, surfaceFrame: visualSurfaceFrame, THREE,
+if (urlParams.get('debug') === '1') window.snakeDebug = { game: continuousGame, navigation, atlas, chartView, clayActors, portalActors, overhead, sound, surfacePoint, surfaceFrame: visualSurfaceFrame, THREE,
   renderer, scene, camera, surfaceGroup, stage, scenery };
 render();
 document.getElementById('loading').style.display = 'none';
