@@ -25,7 +25,7 @@ The goal is usually to form an Ouroboros: the snake closes into a loop. Differen
 
 ## Play
 
-Play online at <https://www.xingyingli.com/snake3D/>, or open `index.html` in a browser, and choose a surface. The local copy needs an internet connection too, because the pages load Three.js from a CDN.
+[Play online](https://www.xingyingli.com/snake3D/). To play offline, download and unzip the project, then open `index.html` in a browser. Both versions share the copy of Three.js in `lib/`. Keep that folder alongside `index.html` when copying or hosting the game.
 
 The Classic / New version button on the home page switches between the original grid-based game and this continuous-movement version. Both versions are included; the original is in `classic/`.
 
@@ -111,6 +111,8 @@ Based on Snake on Surfaces by Xingying Li.
 
 If you publish a modified version, please keep the project name and author attribution in the source, documentation, or credits area.
 
+The bundled Three.js r174 (`lib/three-r174.min.js`) is distributed under the [MIT license](lib/three-LICENSE.txt).
+
 ## 中文说明
 
 # 蛇蛇教你学拓扑
@@ -136,7 +138,7 @@ Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏�
 
 ## 运行
 
-在线试玩：<https://www.xingyingli.com/snake3D/>。也可以用浏览器打开本地的 `index.html`，然后选择曲面。本地打开同样需要联网，因为页面从 CDN 加载 Three.js。
+可以[在线试玩](https://www.xingyingli.com/snake3D/)，也可以下载并解压项目，双击 `index.html` 离线游玩。新版和原版共用 `lib/` 里的 Three.js。复制游戏或部署到网站时，请将 `lib/` 文件夹和 `index.html` 放在同一目录下。
 
 首页的“原版 / 新版”按钮可切换格子移动的原版与连续移动的新版。本分支同时包含两个版本，原版位于 `classic/`。
 
@@ -221,3 +223,5 @@ Based on Snake on Surfaces by Xingying Li.
 ```
 
 如果别人发布修改版，请在源码、文档或致谢区域保留项目名称和作者署名。
+
+随游戏提供的 Three.js r174（`lib/three-r174.min.js`）采用 [MIT 许可证](lib/three-LICENSE.txt)。

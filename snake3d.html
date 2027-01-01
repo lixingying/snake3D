@@ -12,14 +12,7 @@ Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE.
 <title>Snake on Surfaces</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='24' fill='%230d1230'/%3E%3Cg transform='translate(24 24) scale(.86) translate(-24 -24)'%3E%3Cpath d='M30.5 8.2A17 17 0 1 0 41 24' fill='none' stroke='%23ffd166' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='33.4' cy='9.4' r='5.4' fill='%23ff8a4c'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.174.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.174.0/examples/jsm/"
-  }
-}
-</script>
+<script defer src="lib/three-r174.min.js"></script>
 </head>
 <body data-page="game">
 
@@ -110,8 +103,6 @@ Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE.
 <script src="chart-view.js"></script>
 <script src="world-sound.js"></script>
 <script type="module">
-import * as THREE from 'three';
-
 /* ===========================
    CONSTANTS
    =========================== */
