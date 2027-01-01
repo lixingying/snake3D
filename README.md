@@ -18,6 +18,7 @@ The goal is usually to form an Ouroboros: the snake closes into a loop. Differen
 - Four foods: a golden apple adds one segment, a mushroom takes away up to three segments, an ice pop slows the snake down, and a green chili speeds it up.
 - Surface-specific loop detection.
 - Optional topology hints showing cuts and the current group calculation.
+- Music and sounds, made in the browser without any sound file. The home page and every world have a tune of their own: the longer the snake, the more instruments join in, and each apple plays the next note of the theme.
 - English and Chinese UI.
 - Continuous movement with hold-to-steer keyboard and touch controls.
 - Mobile 3D gestures: one-finger rotate, two-finger pinch zoom.
@@ -27,6 +28,8 @@ The goal is usually to form an Ouroboros: the snake closes into a loop. Differen
 Play online at <https://www.xingyingli.com/snake3D/>, or open `index.html` in a browser, and choose a surface. The local copy needs an internet connection too, because the pages load Three.js from a CDN.
 
 The Classic / New version button on the home page switches between the original grid-based game and this continuous-movement version. Both versions are included; the original is in `classic/`.
+
+The loudspeaker button on the home page switches the sound off and on, in the levels too, and the choice is remembered. Most browsers keep a page silent until the first click, touch or key, and the music waits for it.
 
 ## Controls
 
@@ -59,7 +62,7 @@ The score is the length of the ring that wins, in segments. The tail behind the 
 
 ## Customization
 
-The rules and the looks are kept apart. Movement settings are in `continuous-snake.js`, with the way across the seams in `surface-navigation.js` and local coordinates in `surface-atlas.js`. The files below only change how the game looks; the page also runs without the `world-*.js` files, on plain surfaces.
+The rules and the looks are kept apart. Movement settings are in `continuous-snake.js`, with the way across the seams in `surface-navigation.js` and local coordinates in `surface-atlas.js`. The files below only change how the game looks and sounds; the page also runs without the `world-*.js` files, on plain surfaces and in silence.
 
 | File | What it holds |
 |---|---|
@@ -72,12 +75,14 @@ The rules and the looks are kept apart. Movement settings are in `continuous-sna
 | `world-chart.js`, `chart-view.js` | The camera above the snake and the golden frame around its picture, and the flat chart used without them |
 | `surface-models.js` | Shapes of the surfaces, shared with the rules |
 | `world-gallery.js` | The worlds on the home page |
+| `world-sound.js` | Music, the sounds of the game, and when they may be heard |
 | `style.css` | Interface of both pages |
 
 - Initial speed: `INITIAL_SPEED_MS` in `snake3d.html`. Smaller values are faster.
 - Opening view of a surface: `view` in `worlds.js` (attitude in degrees, distance, and the width to keep in sight on narrow screens).
 - Camera above the snake: `lens` in `worlds.js` (its height, and how far the ground reaches from the head to the rim).
 - Frame of the local chart, a golden snake biting its tail: `createChartFrame` in `world-chart.js`. The stones on it: `gem` in `worlds.js`.
+- Music: `SONGS` in `world-sound.js`. The tempo, the tune, and the notes and loudness of every instrument are written there as text.
 - Snake length, radius, and turning speed: `initialLength`, `segmentLength`, `radius`, `turnRate`. Start with 4 segments; each growth food adds one segment (0.15 length units).
 - Projective-plane portals: `PROJECTIVE_PORTALS` in `snake3d.html`. Start with one; every 5 seconds of play, a 40% chance to spawn another, up to two. Each lasts 60 seconds and remains active until the tail teleports.
 - Food weights: `FOOD_DEF` in `snake3d.html`. Food colors: `FOOD_TINT` in `clay-actors.js`.
@@ -124,6 +129,7 @@ Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏�
 - 四种食物：金苹果让蛇长一节，蘑菇最多减三节，冰棍让蛇变慢，青辣椒让蛇变快。
 - 针对不同曲面的环路判定。
 - 可选拓扑提示：显示 cut 和当前群计算。
+- 音乐和音效都由浏览器当场合成，没有声音文件。首页和每个世界各有一首曲子：蛇越长，加入的乐器越多；每吃一个苹果，就奏出主旋律的下一个音。
 - 英文和中文界面。
 - 连续自由移动，支持键盘和触屏按住转向。
 - 手机端 3D 手势：单指旋转，双指捏合缩放。
@@ -133,6 +139,8 @@ Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏�
 在线试玩：<https://www.xingyingli.com/snake3D/>。也可以用浏览器打开本地的 `index.html`，然后选择曲面。本地打开同样需要联网，因为页面从 CDN 加载 Three.js。
 
 首页的“原版 / 新版”按钮可切换格子移动的原版与连续移动的新版。本分支同时包含两个版本，原版位于 `classic/`。
+
+首页的小喇叭按钮开关声音，对所有关卡都有效，选择会被记住。多数浏览器要等玩家先点一下或按一下键，才让网页出声，音乐也就从那时开始。
 
 ## 操作
 
@@ -165,7 +173,7 @@ Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏�
 
 ## 自定义参数
 
-规则和画面是分开的。运动参数在 `continuous-snake.js` 中，蛇怎样穿过接缝在 `surface-navigation.js` 中，局部坐标在 `surface-atlas.js` 中。下面这些文件只影响画面；没有 `world-*.js` 时页面也能玩，只是曲面变成素色。
+规则和画面是分开的。运动参数在 `continuous-snake.js` 中，蛇怎样穿过接缝在 `surface-navigation.js` 中，局部坐标在 `surface-atlas.js` 中。下面这些文件只影响画面和声音；没有 `world-*.js` 时页面也能玩，只是曲面变成素色，也没有声音。
 
 | 文件 | 内容 |
 |---|---|
@@ -178,12 +186,14 @@ Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏�
 | `world-chart.js`、`chart-view.js` | 蛇头上方的镜头和画面外的金色边框，以及没有它们时使用的平面局部地图 |
 | `surface-models.js` | 各曲面的形状，规则也用它 |
 | `world-gallery.js` | 首页上的六个世界 |
+| `world-sound.js` | 音乐、游戏里的音效，以及什么时候可以出声 |
 | `style.css` | 两个页面的界面 |
 
 - 初始速度：`snake3d.html` 中的 `INITIAL_SPEED_MS`。数值越小，蛇越快。
 - 每个曲面的开场视角：`worlds.js` 中的 `view`（姿态角度、距离，以及窄屏上要保证看到的宽度）。
 - 蛇头上方的镜头：`worlds.js` 中的 `lens`（高度，以及从蛇头到画面边缘能看到多远的地面）。
 - 局部地图的边框是一条咬住自己尾巴的金蛇：`world-chart.js` 中的 `createChartFrame`。上面的宝石颜色：`worlds.js` 中的 `gem`。
+- 音乐：`world-sound.js` 中的 `SONGS`。速度、主旋律、每种乐器的音符和音量都用文字写在里面。
 - 蛇的长度、粗细和转向速度：`initialLength`、`segmentLength`、`radius`、`turnRate`。初始 4 节，每个增长食物增加 1 节，每节长度为 0.15。
 - 射影平面传送点：`snake3d.html` 中的 `PROJECTIVE_PORTALS`。开局一个，游玩时每 5 秒有 40% 概率新增，同时最多两个；持续 60 秒，蛇身尚在传送时等蛇尾通过再消失。
 - 食物权重：`snake3d.html` 中的 `FOOD_DEF`。食物颜色：`clay-actors.js` 中的 `FOOD_TINT`。

@@ -98,7 +98,7 @@ Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE.
 <script src="surface-navigation.js"></script>
 <script src="surface-atlas.js"></script>
 <script src="continuous-snake.js"></script>
-<!-- Looks. The world-*.js files are optional: without them the page still plays, on a plain surface. -->
+<!-- Looks and sound. The world-*.js files are optional: without them the page still plays, on a plain surface and in silence. -->
 <script src="world-terrain.js"></script>
 <script src="worlds.js"></script>
 <script src="clay-actors.js"></script>
@@ -108,6 +108,7 @@ Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE.
 <script src="world-chart.js"></script>
 <script src="surface-portals.js"></script>
 <script src="chart-view.js"></script>
+<script src="world-sound.js"></script>
 <script type="module">
 import * as THREE from 'three';
 
@@ -958,6 +959,7 @@ const looks = { THREE, renderer, scene, parent: surfaceGroup, mapType: MAP_TYPE,
 const stage = world && window.createWorldStage?.(looks);
 const ground = world && createWorldSurface(looks);
 const scenery = world && window.createWorldProps?.({ ...looks, geometry: ground.geometry });
+const sound = window.createWorldSound?.({ mapType: MAP_TYPE });
 let torusMaterial = null;
 if (!ground) {
   torusMaterial = new THREE.MeshStandardMaterial({ color: 0x77bca9, roughness: .8, side: THREE.DoubleSide });
@@ -1247,6 +1249,7 @@ function handleContinuousEvent(event) {
     }
     return;
   }
+  sound?.happen(event);
   if (event.type === 'grow') addMsg(tr('grew'), 'good');
   else if (event.type === 'shrink') addMsg(tr('shortened'), 'warn');
   else if (event.type === 'slow') addMsg(tr('slowed'), 'good');
@@ -2413,6 +2416,7 @@ function render(now = performance.now()) {
     inView: overhead && (item => overhead.shows(item.anchor, item.position, item.normal)) });
   updatePi1Panel();
   updateUI();
+  sound?.follow(state);
   renderer.render(scene, camera);
   if (overhead) {
     const { left, top, width: size } = mapCanvas.getBoundingClientRect();
@@ -2424,7 +2428,7 @@ function render(now = performance.now()) {
 let lastRenderTime = null;
 layoutView();
 init();
-if (urlParams.get('debug') === '1') window.snakeDebug = { game: continuousGame, navigation, atlas, chartView, clayActors, portalActors, overhead, surfacePoint, surfaceFrame: visualSurfaceFrame, THREE,
+if (urlParams.get('debug') === '1') window.snakeDebug = { game: continuousGame, navigation, atlas, chartView, clayActors, portalActors, overhead, sound, surfacePoint, surfaceFrame: visualSurfaceFrame, THREE,
   renderer, scene, camera, surfaceGroup, stage, scenery };
 render();
 document.getElementById('loading').style.display = 'none';
