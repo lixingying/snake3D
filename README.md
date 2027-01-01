@@ -15,7 +15,7 @@ The goal is usually to form an Ouroboros: the snake closes into a loop. Differen
 - Six playable surfaces, each a small world of its own: the Meadow (sphere), the Lagoon (torus), the Snowfield (genus 2), the Dunes (Mobius strip), the Crystal Grotto (projective plane, drawn as a cross-cap), and the Bottled Sea (Klein bottle, made of glass).
 - Two views side by side: the whole surface, and a local chart filmed by a camera above the snake's head. A fine line on the surface marks what this camera sees.
 - The snake can be seen through the surface when it is on the far side.
-- Four foods: a golden apple adds one segment and one point, a mushroom takes away up to three segments, an ice pop slows the snake down, and a green chili speeds it up.
+- Four foods: a golden apple adds one segment, a mushroom takes away up to three segments, an ice pop slows the snake down, and a green chili speeds it up.
 - Surface-specific loop detection.
 - Optional topology hints showing cuts and the current group calculation.
 - English and Chinese UI.
@@ -54,6 +54,8 @@ Mobile:
 - Klein bottle: form a nontrivial loop.
 
 Any other loop does not count: the tail behind the bite falls off, and the game goes on.
+
+The score is the length of the ring that wins, in segments. The tail behind the bite is not part of it, so the closer to the tip the snake bites, the better. Each map keeps its longest ring.
 
 ## Customization
 
@@ -119,7 +121,7 @@ Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏�
 - 六张曲面地图，每张是一个小世界：草甸（球面）、环礁（环面）、雪原（双孔曲面）、沙丘（莫比乌斯带）、晶洞（射影平面，画成交叉帽）、瓶中海（克莱因瓶，玻璃做的）。
 - 左侧是整个 3D 曲面，右侧的局部地图由蛇头上方的镜头实时拍摄。曲面上的细线标出镜头拍到的范围。
 - 蛇走到曲面背面时，可以透过曲面看到它的轮廓。
-- 四种食物：金苹果让蛇长一节、得一分，蘑菇最多减三节，冰棍让蛇变慢，青辣椒让蛇变快。
+- 四种食物：金苹果让蛇长一节，蘑菇最多减三节，冰棍让蛇变慢，青辣椒让蛇变快。
 - 针对不同曲面的环路判定。
 - 可选拓扑提示：显示 cut 和当前群计算。
 - 英文和中文界面。
@@ -158,6 +160,8 @@ Snake on Surfaces 是一个把经典贪吃蛇玩法放到拓扑曲面上的浏�
 - 克莱因瓶：形成非平凡环路。
 
 其他环路不算赢：咬住处后面的尾巴会断掉，游戏继续。
+
+得分就是获胜时围成的圈有多长，按节算。咬住处后面的尾巴不算在内，所以咬得越靠近尾巴尖，得分越高。每张地图记住最长的一次。
 
 ## 自定义参数
 

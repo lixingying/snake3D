@@ -10,7 +10,7 @@ function createContinuousSnake({ navigation: nav, classifyLoop, randomPoint, onE
   const portalConfig = portalSettings && { interval: 5, chance: 0.4, lifetime: 60, maxCount: 2,
     radius: 0.08, initialCount: 1, ...portalSettings };
   let trail = [], foods = [], head, length = initialLength, speed = initialSpeed;
-  let score = 0, running = true, paused = false, accumulator = 0, spawnClock = 0;
+  let running = true, paused = false, accumulator = 0, spawnClock = 0;
   let turn = 0, contactCooldown = 0, lastClosure = null, revision = 0;
   let renderSnake = [], segmentJoints = [], renderRevision = -1;
   let portals = [], passages = [], portalClock = 0, nextPortalId = 1, lockedPortal = null;
@@ -103,7 +103,7 @@ function createContinuousSnake({ navigation: nav, classifyLoop, randomPoint, onE
   }
 
   function reset(start) {
-    length = initialLength; speed = initialSpeed; score = 0; running = true; paused = false;
+    length = initialLength; speed = initialSpeed; running = true; paused = false;
     accumulator = spawnClock = contactCooldown = 0; turn = 0; lastClosure = null; foods = [];
     portals = []; passages = []; portalClock = 0; nextPortalId = 1; lockedPortal = null;
     // Reverse the recorded backward path itself. Re-integrating it forward
@@ -134,12 +134,12 @@ function createContinuousSnake({ navigation: nav, classifyLoop, randomPoint, onE
   }
 
   function eat(food) {
-    if (food.type === 'grow') { score++; length += segmentLength; }
+    if (food.type === 'grow') length += segmentLength;
     else if (food.type === 'shrink') length = Math.max(0.45, length - 0.45);
     else if (food.type === 'slow') speed = Math.max(0.35, speed * 0.86);
     else if (food.type === 'speedUp') speed = Math.min(2.5, speed * 1.16);
     foods.splice(foods.indexOf(food), 1);
-    onEvent({ type: food.type, score });
+    onEvent({ type: food.type });
   }
 
   function step(dt) {
@@ -218,6 +218,8 @@ function createContinuousSnake({ navigation: nav, classifyLoop, randomPoint, onE
     while (accumulator + 1e-12 >= STEP && running) { step(STEP); accumulator -= STEP; }
   }
 
+  // The score is the length in segments. A bite cuts off whatever is behind it,
+  // so in the end it is the ring that counts.
   function state() {
     if (revision !== renderRevision) {
       renderSnake = [];
@@ -231,7 +233,7 @@ function createContinuousSnake({ navigation: nav, classifyLoop, randomPoint, onE
       renderRevision = revision;
     }
     return { snake: renderSnake, segmentLength, segmentJoints, foods, portals, passages, portalConfig, direction: { dx: head.du, dy: head.dv },
-      running, paused, score, speed, scale: 1, continuous: true, radius, spacing: SPACING,
+      running, paused, score: Math.round(length / segmentLength), speed, scale: 1, continuous: true, radius, spacing: SPACING,
       foodLifetime: FOOD_LIFETIME, lastClosure, length, head, trail };
   }
   return { reset, update, state, sampleAt, setTurn(value) { turn = Math.max(-1, Math.min(1, value)); },
