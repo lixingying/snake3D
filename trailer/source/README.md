@@ -30,4 +30,6 @@
 | 游戏图标（蛇在环礁上盘成一圈） | `shots/icon.js`：`POSES` 是取景、蛇身的路线、蛇头的位置和大小（`size`，越大头越大），`ring` 是选定的姿势，`tiny` 是 48 像素以下用的简化图，`pool` 是没有选用的另一种姿势（`./icon.sh pool`）；`SUNK` 是沉到水下的碎陆地。尺寸和圆角在 `icon.py` |
 | 第二到第四张封面和图标里蛇的画法 | `shots/cover-parts.js` |
 
-需要 macOS、Google Chrome、Node 20.11 以上、ffmpeg、Python 3（numpy 和 Pillow），以及字体 Noto Serif CJK SC（英文版和第六张封面的字体 Iowan Old Style 是 macOS 自带的）。渲染时要联网，因为游戏从网上加载 Three.js。
+需要 macOS、Google Chrome、Node 20.11 以上、ffmpeg、Python 3（numpy 和 Pillow），以及字体 Noto Serif CJK SC（英文版和第六张封面的字体 Iowan Old Style 是 macOS 自带的）。
+
+宣传片的渲染页面 `film.html` 从 jsDelivr 加载 Three.js，没有可用缓存时需要联网。游戏本身使用项目自带的 Three.js，可以离线游玩。
